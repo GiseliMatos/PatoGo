@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,10 +37,18 @@ import br.edu.utfpr.patogo.ui.theme.AppSecondary
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 import br.edu.utfpr.patogo.ui.theme.AppTertiary
 import br.edu.utfpr.patogo.ui.theme.MetricLarge
+import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
 
 @Composable
-fun MonitoringScreen() {
-    var isRunning by remember { mutableStateOf(false) }
+fun MonitoringScreen(viewModel: MonitoringViewModel) {
+    val state by viewModel.uiState.collectAsState()
+
+    val formattedTime = remember(state.elapsedTimeSeconds) {
+        val hours = state.elapsedTimeSeconds / 3600
+        val minutes = (state.elapsedTimeSeconds % 3600) / 60
+        val seconds = state.elapsedTimeSeconds % 60
+        String.format("%02d:%02d:%02d", hours, minutes, seconds)
+    }
 
     Column(
         modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
@@ -52,32 +61,32 @@ fun MonitoringScreen() {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("SENSOR STREAM", style = MaterialTheme.typography.labelLarge, color = AppPrimary)
                 }
-                Text(if (isRunning) "ATIVO" else "PAUSADO", style = MaterialTheme.typography.labelLarge, color = if (isRunning) AppTertiary else AppOnSurface)
+                Text(if (state.isRunning) "ATIVO" else "PAUSADO", style = MaterialTheme.typography.labelLarge, color = if (state.isRunning) AppTertiary else AppOnSurface)
             }
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
-                    progress = 0.83f,
+                    progress = { state.currentIntensity / 100f },
                     modifier = Modifier.size(190.dp),
                     color = AppPrimary,
                     trackColor = AppSurfaceHigh,
                     strokeWidth = 16.dp
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("83%", style = MetricLarge, color = AppOnSurface)
+                    Text("${state.currentIntensity.toInt()}%", style = MetricLarge, color = AppOnSurface)
                     Text("POTÊNCIA ATUAL", style = MaterialTheme.typography.labelMedium, color = AppOnSurface.copy(alpha = 0.75f))
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            Text("Movimento intenso", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+            Text(if (state.currentIntensity > 50f) "Movimento intenso" else "Movimento moderado/baixo", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
         }
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            MetricCard(value = "00:23:49", label = "tempo", modifier = Modifier.weight(1f))
+            MetricCard(value = formattedTime, label = "tempo", modifier = Modifier.weight(1f))
             Spacer(modifier = Modifier.width(8.dp))
-            MetricCard(value = "3.424", label = "passos", modifier = Modifier.weight(1f))
+            MetricCard(value = "${state.stepCount}", label = "passos", modifier = Modifier.weight(1f))
             Spacer(modifier = Modifier.width(8.dp))
-            MetricCard(value = "Alta", label = "frequência", modifier = Modifier.weight(1f))
+            MetricCard(value = if (state.currentIntensity > 60f) "Alta" else "Normal", label = "frequência", modifier = Modifier.weight(1f))
         }
 
         AppCard {
@@ -89,17 +98,18 @@ fun MonitoringScreen() {
             Spacer(modifier = Modifier.height(12.dp))
             Text("Acelerômetro triaxial", style = MaterialTheme.typography.labelLarge, color = AppOnSurface.copy(alpha = 0.75f))
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Eixo X  +0.18      Eixo Y  -9.83      Eixo Z  +1.21", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface)
+            val r = state.currentReading
+            Text("Eixo X  ${String.format("%.2f", r.ax)}      Eixo Y  ${String.format("%.2f", r.ay)}      Eixo Z  ${String.format("%.2f", r.az)}", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface)
         }
 
         PrimaryActionButton(
-            text = if (isRunning) "Pausar sessão" else "Iniciar sessão",
-            onClick = { isRunning = !isRunning }
+            text = if (state.isRunning) "Pausar sessão" else "Iniciar sessão",
+            onClick = { viewModel.toggleSession() }
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Icon(if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = AppPrimary)
+            Icon(if (state.isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = AppPrimary)
             Spacer(modifier = Modifier.width(6.dp))
-            Text(if (isRunning) "Monitoramento em andamento" else "Pronto para começar", color = AppOnSurface.copy(alpha = 0.75f))
+            Text(if (state.isRunning) "Monitoramento em andamento" else "Pronto para começar", color = AppOnSurface.copy(alpha = 0.75f))
         }
     }
 }
