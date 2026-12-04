@@ -10,8 +10,10 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -93,25 +95,44 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
             Text(if (state.currentIntensity > 50f) "Movimento intenso" else "Movimento moderado/baixo", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
         }
 
-        Row(modifier = Modifier.fillMaxWidth()) {
-            MetricCard(value = formattedTime, label = "tempo", modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(8.dp))
-            MetricCard(value = "${state.stepCount}", label = "passos", modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(8.dp))
-            MetricCard(value = if (state.currentIntensity > 60f) "Alta" else "Normal", label = "frequência", modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val cell = Modifier.weight(1f).fillMaxHeight()
+
+            Box(cell, propagateMinConstraints = true) {
+                MetricCard(value = formattedTime, label = "tempo")
+            }
+            Box(cell, propagateMinConstraints = true) {
+                MetricCard(value = "${state.stepCount}", label = "passos")
+            }
+            Box(cell, propagateMinConstraints = true) {
+                MetricCard(value = if (state.currentIntensity > 60f) "Alta" else "Normal", label = "frequência")
+            }
         }
 
         AppCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Sensors, contentDescription = null, tint = AppSecondary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Sensores físicos", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Sensors, contentDescription = null, tint = AppSecondary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Sensores físicos", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("Acelerômetro triaxial", style = MaterialTheme.typography.labelLarge, color = AppOnSurface.copy(alpha = 0.75f))
+                Spacer(modifier = Modifier.height(6.dp))
+
+                val r = state.currentReading
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    listOf("Eixo X" to r.ax, "Eixo Y" to r.ay, "Eixo Z" to r.az).forEach { (axis, value) ->
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(axis, style = MaterialTheme.typography.bodyMedium, color = AppOnSurface)
+                            Text(String.format("%.2f", value), style = MaterialTheme.typography.bodyMedium, color = AppOnSurface, maxLines = 1)
+                        }
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text("Acelerômetro triaxial", style = MaterialTheme.typography.labelLarge, color = AppOnSurface.copy(alpha = 0.75f))
-            Spacer(modifier = Modifier.height(6.dp))
-            val r = state.currentReading
-            Text("Eixo X  ${String.format("%.2f", r.ax)}      Eixo Y  ${String.format("%.2f", r.ay)}      Eixo Z  ${String.format("%.2f", r.az)}", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface)
         }
 
         PrimaryActionButton(
