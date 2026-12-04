@@ -22,7 +22,7 @@ data class MonitoringUiState(
     val currentIntensity: Float = 0f,
     val stepCount: Int = 0,
     val elapsedTimeSeconds: Long = 0L,
-    val currentReading: SensorReading = SensorReading(0f, 0f, 0f, 0f, 0f, 0f, 0, 0f)
+    val currentReading: SensorReading = SensorReading(0f, 0f, 0f, 0, 0f)
 )
 
 class MonitoringViewModel(
@@ -36,7 +36,7 @@ class MonitoringViewModel(
     private var timerJob: Job? = null
 
     private var startedAtMillis = 0L
-    private var accumulatedMillis = 0L // time from previous runs, before pauses
+    private var accumulatedMillis = 0L
 
     fun toggleSession() {
         if (_uiState.value.isRunning) stopMonitoring() else startMonitoring()

@@ -1,5 +1,12 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +49,11 @@ import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
 @Composable
 fun MonitoringScreen(viewModel: MonitoringViewModel) {
     val state by viewModel.uiState.collectAsState()
+
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { viewModel.toggleSession() }
 
     val formattedTime = remember(state.elapsedTimeSeconds) {
         val hours = state.elapsedTimeSeconds / 3600
@@ -104,7 +116,15 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
 
         PrimaryActionButton(
             text = if (state.isRunning) "Pausar sessão" else "Iniciar sessão",
-            onClick = { viewModel.toggleSession() }
+            onClick = {
+                val needsPermission = !state.isRunning &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
+                        PackageManager.PERMISSION_GRANTED
+
+                if (needsPermission) permissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                else viewModel.toggleSession()
+            }
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Icon(if (state.isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = AppPrimary)

@@ -1,5 +1,9 @@
 package br.edu.utfpr.patogo.data.sensor
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -11,83 +15,70 @@ import kotlinx.coroutines.flow.callbackFlow
 
 data class SensorReading(
     val ax: Float, val ay: Float, val az: Float,
-    val gx: Float, val gy: Float, val gz: Float,
     val stepsIncrement: Int,
     val intensityScore: Float
 )
-
-class ActivitySensorManager(context: Context) {
+class ActivitySensorManager(private val context: Context) {
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    private val gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val stepDetector = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+
+    private fun canUseStepDetector() = stepDetector != null &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) ==
+                    PackageManager.PERMISSION_GRANTED)
 
     fun sensorDataFlow(): Flow<SensorReading> = callbackFlow {
-        var lastStepTimestamp = 0L
+        val useHardware = canUseStepDetector()
+        var latest = SensorReading(0f, 0f, 0f, 0, 0f)
+
+        var filtered = 0f
+        var armed = true
+        var lastStepNanos = 0L
 
         val listener = object : SensorEventListener {
-            var latestAx = 0f
-            var latestAy = 0f
-            var latestAz = 0f
-            var latestGx = 0f
-            var latestGy = 0f
-            var latestGz = 0f
-
             override fun onSensorChanged(event: SensorEvent?) {
                 if (event == null) return
+                val (x, y, z) = event.values.let {
+                    Triple(it[0], it.getOrElse(1) { 0f }, it.getOrElse(2) { 0f })
+                }
 
                 when (event.sensor.type) {
                     Sensor.TYPE_ACCELEROMETER -> {
-                        latestAx = event.values[0]
-                        latestAy = event.values[1]
-                        latestAz = event.values[2]
+                        val net = kotlin.math.sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH
+                        var step = 0
 
-                        // Cálculo simplificado de intensidade cinética (Magnitude vetorial - gravidade)
-                        val totalAcceleration = kotlin.math.sqrt(
-                            (latestAx * latestAx + latestAy * latestAy + latestAz * latestAz).toDouble()
-                        ).toFloat()
-
-                        val netAcceleration = kotlin.math.abs(totalAcceleration - SensorManager.GRAVITY_EARTH)
-                        val intensityScore = (netAcceleration * 10).coerceIn(0f, 100f)
-
-                        // Detecção básica de passos baseada em pico de aceleração
-                        val currentTime = System.currentTimeMillis()
-                        val isStep = netAcceleration > 3.5f && (currentTime - lastStepTimestamp > 300)
-                        val stepDetected = if (isStep) {
-                            lastStepTimestamp = currentTime
-                            1
-                        } else {
-                            0
+                        if (!useHardware) {
+                            filtered += 0.4f * (net - filtered)
+                            if (armed && filtered > 1.8f &&
+                                event.timestamp - lastStepNanos > 300_000_000L
+                            ) {
+                                step = 1
+                                armed = false
+                                lastStepNanos = event.timestamp
+                            } else if (filtered < 0.5f) {
+                                armed = true
+                            }
                         }
 
-                        trySend(
-                            SensorReading(
-                                ax = latestAx, ay = latestAy, az = latestAz,
-                                gx = latestGx, gy = latestGy, gz = latestGz,
-                                stepsIncrement = stepDetected,
-                                intensityScore = intensityScore
-                            )
+                        latest = latest.copy(
+                            ax = x, ay = y, az = z,
+                            intensityScore = (kotlin.math.abs(net) * 10).coerceIn(0f, 100f)
                         )
+                        trySend(latest.copy(stepsIncrement = step))
                     }
-                    Sensor.TYPE_GYROSCOPE -> {
-                        latestGx = event.values[0]
-                        latestGy = event.values[1]
-                        latestGz = event.values[2]
-                    }
+                    Sensor.TYPE_STEP_DETECTOR -> trySend(latest.copy(stepsIncrement = 1))
                 }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
 
-        accelerometer?.let {
-            sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
-        }
-        gyroscope?.let {
-            sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
+        accelerometer?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
+        if (useHardware) {
+            sensorManager.registerListener(listener, stepDetector, SensorManager.SENSOR_DELAY_NORMAL)
         }
 
-        awaitClose {
-            sensorManager.unregisterListener(listener)
-        }
+        awaitClose { sensorManager.unregisterListener(listener) }
     }
 }
