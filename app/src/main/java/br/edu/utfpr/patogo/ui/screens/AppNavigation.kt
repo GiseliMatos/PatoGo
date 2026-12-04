@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
 import br.edu.utfpr.patogo.ui.components.AppBottomBar
 import br.edu.utfpr.patogo.ui.components.AppTopBar
 import br.edu.utfpr.patogo.ui.theme.AppBackground
@@ -54,7 +56,10 @@ fun AppNavigation() {
                     onStartMonitoring = { currentDestination = AppDestination.MONITORING }
                 )
 
-                AppDestination.MONITORING -> MonitoringScreen()
+                AppDestination.MONITORING -> {
+                    val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
+                    MonitoringScreen(viewModel = monitoringViewModel)
+                }
                 AppDestination.RANKING -> RankingScreen()
                 AppDestination.GROUPS -> GroupsScreen()
                 AppDestination.LOGIN -> Unit
