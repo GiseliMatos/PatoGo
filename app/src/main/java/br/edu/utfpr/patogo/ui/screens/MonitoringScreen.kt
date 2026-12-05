@@ -47,10 +47,16 @@ import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 import br.edu.utfpr.patogo.ui.theme.AppTertiary
 import br.edu.utfpr.patogo.ui.theme.MetricLarge
 import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
+import br.edu.utfpr.patogo.ui.components.TelemetryUplinkCard
 
 @Composable
 fun MonitoringScreen(viewModel: MonitoringViewModel) {
     val state by viewModel.uiState.collectAsState()
+    val uplinkStatus by viewModel.uplinkStatus.collectAsState()
+    val pendingPackets by viewModel.pendingPackets.collectAsState()
 
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -65,7 +71,9 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
     }
 
     Column(
-        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         AppCard(color = AppSurfaceHigh) {
@@ -135,6 +143,8 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
             }
         }
 
+        TelemetryUplinkCard(status = uplinkStatus, pendingPackets = pendingPackets)
+
         PrimaryActionButton(
             text = if (state.isRunning) "Pausar sessão" else "Iniciar sessão",
             onClick = {
@@ -151,6 +161,14 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
             Icon(if (state.isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = AppPrimary)
             Spacer(modifier = Modifier.width(6.dp))
             Text(if (state.isRunning) "Monitoramento em andamento" else "Pronto para começar", color = AppOnSurface.copy(alpha = 0.75f))
+            if (state.stepCount > 0 || state.elapsedTimeSeconds > 0) {
+                OutlinedButton(
+                    onClick = { viewModel.finishSession() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Finalizar e salvar treino")
+                }
+            }
         }
     }
 }

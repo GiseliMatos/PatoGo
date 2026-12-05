@@ -40,7 +40,6 @@ class TelemetrySyncManager(
 
     fun start(user: User, totalScoreProvider: () -> Int, intervalMs: Long = 10_000) {
         loop?.cancel()
-        lastSentTotal = 0
         loop = scope.launch {
             while (isActive) {
                 delay(intervalMs)
@@ -49,11 +48,17 @@ class TelemetrySyncManager(
         }
     }
 
-    /** Chame em "Finalizar e Salvar Treino": para o ciclo e envia o que faltar. */
+    /**
+     * Chame em "Finalizar e Salvar Treino": para o ciclo, envia o que faltar e zera o acumulado,
+     * para a próxima sessão começar do 0. (Pausar e retomar NÃO zera, para não reenviar pontos.)
+     */
     suspend fun finish(user: User, finalTotalScore: Int) {
         loop?.cancel()
         loop = null
-        flushNow(user, finalTotalScore)
+        mutex.withLock {
+            flushLocked(user, finalTotalScore)
+            lastSentTotal = 0
+        }
     }
 
     /** Pausar sessão: só para o ciclo, sem enviar. */
@@ -63,6 +68,10 @@ class TelemetrySyncManager(
     }
 
     suspend fun flushNow(user: User, totalScore: Int) = mutex.withLock {
+        flushLocked(user, totalScore)
+    }
+
+    private suspend fun flushLocked(user: User, totalScore: Int) {
         val delta = totalScore - lastSentTotal
         if (delta > 0) {
             queue.addLast(TelemetryPayload(user.id, user.name, clock(), delta))

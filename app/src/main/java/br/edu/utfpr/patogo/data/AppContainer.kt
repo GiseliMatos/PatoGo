@@ -15,6 +15,7 @@ import br.edu.utfpr.patogo.data.sync.TelemetrySyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import br.edu.utfpr.patogo.data.model.User
 
 class AppContainer {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -35,4 +36,7 @@ class AppContainer {
     val groupRepository: GroupRepository = MockGroupRepository(backend)
 
     val telemetrySyncManager = TelemetrySyncManager(telemetryRepository, applicationScope)
+
+    // PROVISÓRIO: enquanto o login social (Dev 2) não entrega a sessão, usamos um usuário local.
+    fun currentUser(): User = User(id = "local-user", name = "Usuário Local")
 }
