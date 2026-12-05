@@ -79,4 +79,19 @@ class BackendMockTest {
         assertEquals(0, sync.pendingPackets.value)
         assertEquals(listOf(30, 20), backend.packets.value.map { it.activityScore })
     }
+
+    @Test
+    fun sync_finish_zera_acumulado_para_a_proxima_sessao() = runBlocking {
+        val backend = InMemoryBackend(seed = false)
+        val repo = MockTelemetryRepository(backend, latencyMs = 0)
+        val sync = TelemetrySyncManager(repo, CoroutineScope(SupervisorJob()))
+        val ana = User("a", "Ana")
+
+        sync.flushNow(ana, 30)          // pausa no meio da sessão
+        sync.flushNow(ana, 30)          // nada novo: não deve duplicar
+        sync.finish(ana, 50)            // finaliza com +20
+        sync.flushNow(ana, 10)          // nova sessão começa do 0
+
+        assertEquals(listOf(30, 20, 10), backend.packets.value.map { it.activityScore })
+    }
 }
