@@ -1,10 +1,19 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,13 +46,34 @@ import br.edu.utfpr.patogo.ui.theme.AppSecondary
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 import br.edu.utfpr.patogo.ui.theme.AppTertiary
 import br.edu.utfpr.patogo.ui.theme.MetricLarge
+import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
+import br.edu.utfpr.patogo.ui.components.TelemetryUplinkCard
 
 @Composable
-fun MonitoringScreen() {
-    var isRunning by remember { mutableStateOf(false) }
+fun MonitoringScreen(viewModel: MonitoringViewModel) {
+    val state by viewModel.uiState.collectAsState()
+    val uplinkStatus by viewModel.uplinkStatus.collectAsState()
+    val pendingPackets by viewModel.pendingPackets.collectAsState()
+
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { viewModel.toggleSession() }
+
+    val formattedTime = remember(state.elapsedTimeSeconds) {
+        val hours = state.elapsedTimeSeconds / 3600
+        val minutes = (state.elapsedTimeSeconds % 3600) / 60
+        val seconds = state.elapsedTimeSeconds % 60
+        String.format("%02d:%02d:%02d", hours, minutes, seconds)
+    }
 
     Column(
-        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         AppCard(color = AppSurfaceHigh) {
@@ -52,54 +83,92 @@ fun MonitoringScreen() {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("SENSOR STREAM", style = MaterialTheme.typography.labelLarge, color = AppPrimary)
                 }
-                Text(if (isRunning) "ATIVO" else "PAUSADO", style = MaterialTheme.typography.labelLarge, color = if (isRunning) AppTertiary else AppOnSurface)
+                Text(if (state.isRunning) "ATIVO" else "PAUSADO", style = MaterialTheme.typography.labelLarge, color = if (state.isRunning) AppTertiary else AppOnSurface)
             }
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
-                    progress = 0.83f,
+                    progress = { state.currentIntensity / 100f },
                     modifier = Modifier.size(190.dp),
                     color = AppPrimary,
                     trackColor = AppSurfaceHigh,
                     strokeWidth = 16.dp
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("83%", style = MetricLarge, color = AppOnSurface)
+                    Text("${state.currentIntensity.toInt()}%", style = MetricLarge, color = AppOnSurface)
                     Text("POTÊNCIA ATUAL", style = MaterialTheme.typography.labelMedium, color = AppOnSurface.copy(alpha = 0.75f))
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            Text("Movimento intenso", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+            Text(if (state.currentIntensity > 50f) "Movimento intenso" else "Movimento moderado/baixo", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
         }
 
-        Row(modifier = Modifier.fillMaxWidth()) {
-            MetricCard(value = "00:23:49", label = "tempo", modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(8.dp))
-            MetricCard(value = "3.424", label = "passos", modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(8.dp))
-            MetricCard(value = "Alta", label = "frequência", modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val cell = Modifier.weight(1f).fillMaxHeight()
+
+            Box(cell, propagateMinConstraints = true) {
+                MetricCard(value = formattedTime, label = "tempo")
+            }
+            Box(cell, propagateMinConstraints = true) {
+                MetricCard(value = "${state.stepCount}", label = "passos")
+            }
+            Box(cell, propagateMinConstraints = true) {
+                MetricCard(value = if (state.currentIntensity > 60f) "Alta" else "Normal", label = "frequência")
+            }
         }
 
         AppCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Sensors, contentDescription = null, tint = AppSecondary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Sensores físicos", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Sensors, contentDescription = null, tint = AppSecondary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Sensores físicos", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("Acelerômetro triaxial", style = MaterialTheme.typography.labelLarge, color = AppOnSurface.copy(alpha = 0.75f))
+                Spacer(modifier = Modifier.height(6.dp))
+
+                val r = state.currentReading
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    listOf("Eixo X" to r.ax, "Eixo Y" to r.ay, "Eixo Z" to r.az).forEach { (axis, value) ->
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(axis, style = MaterialTheme.typography.bodyMedium, color = AppOnSurface)
+                            Text(String.format("%.2f", value), style = MaterialTheme.typography.bodyMedium, color = AppOnSurface, maxLines = 1)
+                        }
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text("Acelerômetro triaxial", style = MaterialTheme.typography.labelLarge, color = AppOnSurface.copy(alpha = 0.75f))
-            Spacer(modifier = Modifier.height(6.dp))
-            Text("Eixo X  +0.18      Eixo Y  -9.83      Eixo Z  +1.21", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface)
         }
 
+        TelemetryUplinkCard(status = uplinkStatus, pendingPackets = pendingPackets)
+
         PrimaryActionButton(
-            text = if (isRunning) "Pausar sessão" else "Iniciar sessão",
-            onClick = { isRunning = !isRunning }
+            text = if (state.isRunning) "Pausar sessão" else "Iniciar sessão",
+            onClick = {
+                val needsPermission = !state.isRunning &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
+                        PackageManager.PERMISSION_GRANTED
+
+                if (needsPermission) permissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                else viewModel.toggleSession()
+            }
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Icon(if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = AppPrimary)
+            Icon(if (state.isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = AppPrimary)
             Spacer(modifier = Modifier.width(6.dp))
-            Text(if (isRunning) "Monitoramento em andamento" else "Pronto para começar", color = AppOnSurface.copy(alpha = 0.75f))
+            Text(if (state.isRunning) "Monitoramento em andamento" else "Pronto para começar", color = AppOnSurface.copy(alpha = 0.75f))
+            if (state.stepCount > 0 || state.elapsedTimeSeconds > 0) {
+                OutlinedButton(
+                    onClick = { viewModel.finishSession() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Finalizar e salvar treino")
+                }
+            }
         }
     }
 }
