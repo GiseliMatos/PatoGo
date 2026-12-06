@@ -1,6 +1,14 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.GroupAdd
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,7 +58,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.PatoGoApplication
 import br.edu.utfpr.patogo.data.model.GroupSummary
-import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
@@ -64,11 +72,12 @@ import br.edu.utfpr.patogo.ui.viewmodel.GroupsViewModel
 import java.text.NumberFormat
 import java.util.Locale
 
-private fun pointsText(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
+internal fun pointsText(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
 
 @Composable
-fun GroupsScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha")) {
+fun GroupsScreen() {
     val app = LocalContext.current.applicationContext as PatoGoApplication
+    val currentUser = app.appContainer.currentUser()
     val groupsViewModel: GroupsViewModel = viewModel(
         key = "groups-${currentUser.id}",
         factory = viewModelFactory {
@@ -80,93 +89,147 @@ fun GroupsScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha"))
     var groupName by rememberSaveable { mutableStateOf("") }
     var inviteCode by rememberSaveable { mutableStateOf("") }
 
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var page by rememberSaveable { mutableStateOf("main") }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var previousPage by rememberSaveable { mutableStateOf("main") }
+    fun openDetails(id: String) {
+        previousPage = page
+        selectedId = id
+        page = "details"
+    }
+    fun goBack() {
+        page = if (page == "details") previousPage else "main"
+        selectedId = null
+    }
+    BackHandler(enabled = page != "main" && activeDialog == null) { goBack() }
+    val myGroups = state.groups.filter { currentUser.id in it.group.memberIds }
+
     LaunchedEffect(state.successCount) {
-        if (state.successCount > 0) {
+        if (state.successCount > 0 && state.notice != null && activeDialog != null) {
             activeDialog = null
             groupName = ""
             inviteCode = ""
+            val message = state.notice.orEmpty()
+            groupsViewModel.clearNotice()
+            snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
         }
     }
 
-    Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text("Classificação por Grupos", style = MaterialTheme.typography.headlineLarge, color = AppOnSurface)
-        Text(
-            "Conquiste o pódio somando energia com sua equipe, empresa ou comunidade.",
-            color = AppOnSurface.copy(alpha = 0.75f),
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        PrimaryActionButton(text = "+ Criar Novo Grupo", onClick = {
-            groupsViewModel.clearNotice()
-            groupName = ""
-            activeDialog = "create"
-        })
-        OutlinedButton(
-            onClick = {
-                groupsViewModel.clearNotice()
-                inviteCode = ""
-                activeDialog = "join"
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = CircleShape,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = AppOnSurface)
-        ) {
-            Icon(Icons.Default.GroupAdd, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Entrar com Código", style = MaterialTheme.typography.titleMedium)
-        }
-
-        if (state.notice != null && activeDialog == null) {
-            AppCard(color = AppSurfaceHigh) {
-                Text(state.notice ?: "", color = AppOnSurface)
-                TextButton(onClick = { groupsViewModel.clearNotice() }) {
-                    Text("Fechar", color = AppPrimary)
+    Box(Modifier.fillMaxSize()) {
+        when (page) {
+            "mine", "ranking" -> GroupListScreen(
+                title = if (page == "mine") "Meus grupos" else "Classificação completa",
+                groups = if (page == "mine") myGroups else state.groups,
+                allGroups = state.groups,
+                currentUserId = currentUser.id,
+                onBack = { goBack() },
+                onOpen = { openDetails(it) }
+            )
+            "details" -> {
+                val selected = state.groups.firstOrNull { it.group.id == selectedId }
+                if (selected != null) {
+                    GroupDetailsScreen(
+                        summary = selected,
+                        position = state.groups.indexOf(selected) + 1,
+                        currentUser = currentUser,
+                        rankingRepository = app.appContainer.rankingRepository,
+                        onBack = { goBack() },
+                        onNotice = { message -> scope.launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Short) } }
+                    )
+                } else {
+                    Column(Modifier.padding(16.dp)) {
+                        GroupPageHeader("Detalhes do grupo") { goBack() }
+                        Text(if (state.isLoading) "Carregando..." else "Grupo indisponível", color = AppOnSurface)
+                    }
                 }
             }
-        }
-
-        if (state.isLoading) {
-            Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = AppPrimary)
-            }
-        } else if (state.errorMessage != null) {
-            AppCard(color = AppSurface) {
-                Text(state.errorMessage ?: "Erro ao carregar grupos", color = AppOnSurface)
-            }
-        } else {
-            val myGroups = state.groups.filter { currentUser.id in it.group.memberIds }
-            if (myGroups.isNotEmpty()) {
-                OwnGroupCard(myGroups.first(), state.groups.indexOf(myGroups.first()) + 1)
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = AppPrimary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Top Equipes", color = AppOnSurface, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                Text("TOP 5 GERAL", color = AppPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-
-            if (state.groups.isEmpty()) {
-                AppCard(color = AppSurface) {
-                    Text("Nenhum grupo cadastrado ainda.", color = AppOnSurface)
-                }
-            } else {
-                state.groups.take(5).forEachIndexed { index, team ->
-                    TeamCard(team, index + 1, currentUser.id in team.group.memberIds)
-                }
-            }
-
-            AppCard(color = AppSurface) {
+            else -> Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 72.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("Classificação por Grupos", style = MaterialTheme.typography.headlineMedium, color = AppOnSurface)
                 Text(
-                    "Classificação pela média de pontos de todos os integrantes, incluindo participantes que ainda não pontuaram.",
-                    color = AppOnSurface.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.bodySmall
+                    "Conquiste o pódio somando energia com sua equipe, empresa ou comunidade.",
+                    color = AppOnSurface.copy(alpha = 0.75f),
+                    style = MaterialTheme.typography.bodyMedium
                 )
+
+                PrimaryActionButton(text = "+ Criar Novo Grupo", onClick = {
+                    groupsViewModel.clearNotice()
+                    groupName = ""
+                    activeDialog = "create"
+                })
+                OutlinedButton(
+                    onClick = {
+                        groupsViewModel.clearNotice()
+                        inviteCode = ""
+                        activeDialog = "join"
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppOnSurface)
+                ) {
+                    Icon(Icons.Default.GroupAdd, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Entrar com Código", style = MaterialTheme.typography.titleMedium)
+                }
+
+                if (state.isLoading) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = AppPrimary)
+                    }
+                } else if (state.errorMessage != null) {
+                    AppCard(color = AppSurface) {
+                        Text(state.errorMessage ?: "Erro ao carregar grupos", color = AppOnSurface)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Meus grupos", color = AppOnSurface, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        if (myGroups.isNotEmpty()) TextButton(onClick = { page = "mine" }) {
+                            Text("Ver todos (${myGroups.size})", color = AppPrimary)
+                        }
+                    }
+                    if (myGroups.isEmpty()) {
+                        AppCard(color = AppSurface) {
+                            Text("Você ainda não participa de nenhum grupo. Crie um grupo ou entre com um código de convite.", color = AppOnSurface)
+                        }
+                    } else {
+                        myGroups.take(3).forEach { group ->
+                            CompactGroupCard(group, state.groups.indexOf(group) + 1, true) { openDetails(group.group.id) }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = AppPrimary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Top 5 equipes", color = AppOnSurface, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { page = "ranking" }) { Text("Ver ranking", color = AppPrimary) }
+                    }
+
+                    if (state.groups.isEmpty()) {
+                        AppCard(color = AppSurface) {
+                            Text("Nenhum grupo cadastrado ainda.", color = AppOnSurface)
+                        }
+                    } else {
+                        state.groups.take(5).forEachIndexed { index, team ->
+                            CompactGroupCard(team, index + 1, currentUser.id in team.group.memberIds) { openDetails(team.group.id) }
+                        }
+                    }
+
+                    AppCard(color = AppSurface) {
+                        Text(
+                            "Classificação pela média de pontos de todos os integrantes, incluindo participantes que ainda não pontuaram.",
+                            color = AppOnSurface.copy(alpha = 0.72f),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
             }
+
         }
+        SnackbarHost(hostState = snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp))
     }
 
     when (activeDialog) {
@@ -176,8 +239,8 @@ fun GroupsScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha"))
             value = groupName,
             onValueChange = { groupName = it },
             submitting = state.isSubmitting,
-            errorMessage = state.notice,
-            onDismiss = { activeDialog = null },
+            errorMessage = state.notice.takeIf { state.noticeIsError },
+            onDismiss = { activeDialog = null; groupsViewModel.clearNotice() },
             onConfirm = { groupsViewModel.createGroup(groupName) }
         )
         "join" -> GroupInputDialog(
@@ -186,8 +249,8 @@ fun GroupsScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha"))
             value = inviteCode,
             onValueChange = { inviteCode = it },
             submitting = state.isSubmitting,
-            errorMessage = state.notice,
-            onDismiss = { activeDialog = null },
+            errorMessage = state.notice.takeIf { state.noticeIsError },
+            onDismiss = { activeDialog = null; groupsViewModel.clearNotice() },
             onConfirm = { groupsViewModel.joinGroup(inviteCode) }
         )
     }
@@ -236,63 +299,24 @@ private fun GroupInputDialog(
 }
 
 @Composable
-private fun OwnGroupCard(group: GroupSummary, position: Int) {
-    AppCard(color = AppSurfaceHigh) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("SEU GRUPO", color = AppPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Text("● Participando", color = AppPrimary, fontSize = 10.sp)
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            GroupLogo(group.group.name.take(2).uppercase(), AppSecondary, Modifier.size(50.dp))
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(group.group.name, color = AppOnSurface, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${position}º lugar na classificação geral", color = AppSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("Código: ${group.group.code}", color = AppOnSurface.copy(alpha = 0.72f), fontSize = 11.sp)
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GroupMetric("MÉDIA DO GRUPO", pointsText(group.averageScore), "PTS", Modifier.weight(1f))
-            GroupMetric("INTEGRANTES", "${group.memberCount}", "PESSOAS", Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun GroupMetric(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(14.dp), color = AppSurface) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Text(label, color = AppOnSurface.copy(alpha = 0.72f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(value, color = AppOnSurface, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(unit, color = AppPrimary, fontSize = 9.sp, modifier = Modifier.padding(bottom = 4.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun TeamCard(team: GroupSummary, position: Int, isMember: Boolean) {
+internal fun CompactGroupCard(team: GroupSummary, position: Int, isMember: Boolean, onClick: () -> Unit) {
     val positionColor = when (position) {
         1 -> RankGold
         2 -> RankSilver
         3 -> RankBronze
         else -> AppOnSurface.copy(alpha = 0.8f)
     }
-    AppCard(color = if (isMember) AppSurfaceHigh else AppSurface) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = if (isMember) AppSurfaceHigh else AppSurface) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${position}º", color = positionColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.width(28.dp))
             GroupLogo(team.group.name.take(2).uppercase(), positionColor, Modifier.size(44.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(team.group.name, color = AppOnSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(team.group.name, color = AppOnSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (isMember) {
                         Spacer(modifier = Modifier.width(3.dp))
-                        Text("VOCÊ", color = AppPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("MEMBRO", color = AppPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Text("${team.memberCount} integrantes", color = AppSecondary, fontSize = 10.sp)
@@ -302,6 +326,7 @@ private fun TeamCard(team: GroupSummary, position: Int, isMember: Boolean) {
                 Text(pointsText(team.averageScore), color = if (isMember) AppPrimary else AppOnSurface, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                 Text("MÉDIA PTS", color = AppOnSurface.copy(alpha = 0.7f), fontSize = 9.sp)
             }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = AppOnSurface.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
         }
     }
 }

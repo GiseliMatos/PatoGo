@@ -18,6 +18,7 @@ data class GroupsUiState(
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val notice: String? = null,
+    val noticeIsError: Boolean = false,
     val successCount: Int = 0
 )
 
@@ -48,16 +49,17 @@ class GroupsViewModel(
         if (_uiState.value.isSubmitting) return
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
-            _uiState.update { it.copy(notice = "Informe o nome do grupo") }
+            _uiState.update { it.copy(noticeIsError = true, notice = "Informe o nome do grupo") }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, notice = null) }
+            _uiState.update { it.copy(isSubmitting = true, notice = null, noticeIsError = false) }
             repository.createGroup(cleanName, currentUser)
                 .onSuccess { group ->
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            noticeIsError = false,
                             notice = "Grupo ${group.name} criado! Código: ${group.code}",
                             successCount = it.successCount + 1
                         )
@@ -65,7 +67,7 @@ class GroupsViewModel(
                 }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(isSubmitting = false, notice = error.message ?: "Não foi possível criar o grupo")
+                        it.copy(isSubmitting = false, noticeIsError = true, notice = error.message ?: "Não foi possível criar o grupo")
                     }
                 }
         }
@@ -75,16 +77,17 @@ class GroupsViewModel(
         if (_uiState.value.isSubmitting) return
         val cleanCode = code.trim()
         if (cleanCode.isEmpty()) {
-            _uiState.update { it.copy(notice = "Informe o código do grupo") }
+            _uiState.update { it.copy(noticeIsError = true, notice = "Informe o código do grupo") }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, notice = null) }
+            _uiState.update { it.copy(isSubmitting = true, notice = null, noticeIsError = false) }
             repository.joinByCode(cleanCode, currentUser)
                 .onSuccess { group ->
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            noticeIsError = false,
                             notice = "Você participa do grupo ${group.name}",
                             successCount = it.successCount + 1
                         )
@@ -92,13 +95,13 @@ class GroupsViewModel(
                 }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(isSubmitting = false, notice = error.message ?: "Não foi possível entrar no grupo")
+                        it.copy(isSubmitting = false, noticeIsError = true, notice = error.message ?: "Não foi possível entrar no grupo")
                     }
                 }
         }
     }
 
     fun clearNotice() {
-        _uiState.update { it.copy(notice = null) }
+        _uiState.update { it.copy(notice = null, noticeIsError = false) }
     }
 }

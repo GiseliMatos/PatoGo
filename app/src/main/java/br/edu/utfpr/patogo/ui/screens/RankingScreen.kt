@@ -43,8 +43,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.PatoGoApplication
 import br.edu.utfpr.patogo.data.model.RankingEntry
 import br.edu.utfpr.patogo.data.model.RankingFilter
-import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.ui.components.AppCard
+import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.components.SectionHeader
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
@@ -60,8 +60,9 @@ import java.util.Locale
 private fun formattedPoints(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
 
 @Composable
-fun RankingScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha")) {
+fun RankingScreen(onAccelerate: () -> Unit) {
     val app = LocalContext.current.applicationContext as PatoGoApplication
+    val currentUser = app.appContainer.currentUser()
     val rankingViewModel: RankingViewModel = viewModel(
         key = "ranking-${currentUser.id}",
         factory = viewModelFactory {
@@ -77,7 +78,7 @@ fun RankingScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha")
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Ranking Individual", style = MaterialTheme.typography.headlineLarge, color = AppOnSurface)
+        Text("Ranking Individual", style = MaterialTheme.typography.headlineMedium, color = AppOnSurface)
         Text(
             "Pontuações acumuladas durante o monitoramento.",
             style = MaterialTheme.typography.bodyMedium,
@@ -108,6 +109,10 @@ fun RankingScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha")
                     )
                 }
             }
+        }
+
+        if (state.filter == RankingFilter.FRIENDS) {
+            Text("Participantes que possuem grupos em comum com você.", color = AppSecondary, fontSize = 12.sp)
         }
 
         if (state.isLoading) {
@@ -175,6 +180,8 @@ fun RankingScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha")
                         Text("Sua pontuação será atualizada quando novos registros forem enviados.", color = AppOnSurface.copy(alpha = 0.75f), fontSize = 12.sp)
                     }
                 }
+                Spacer(modifier = Modifier.height(12.dp))
+                PrimaryActionButton(text = "Acelerar", onClick = onAccelerate)
             }
         }
     }
@@ -233,7 +240,6 @@ private fun PodiumCard(person: RankingEntry, position: Int, medalColor: Color, m
                 lineHeight = 13.sp,
                 overflow = TextOverflow.Ellipsis
             )
-            Text("Participante", color = AppSecondary, fontSize = 9.sp)
             Text(formattedPoints(person.totalScore), fontSize = if (champion) 18.sp else 15.sp, color = if (champion) AppPrimary else AppOnSurface, fontWeight = FontWeight.ExtraBold)
             Text("PTS", color = AppOnSurface.copy(alpha = 0.65f), fontSize = 9.sp)
         }
