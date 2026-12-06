@@ -1,80 +1,269 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import br.edu.utfpr.patogo.PatoGoApplication
+import br.edu.utfpr.patogo.data.model.RankingEntry
+import br.edu.utfpr.patogo.data.model.RankingFilter
+import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.SectionHeader
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSecondary
+import br.edu.utfpr.patogo.ui.theme.AppSurface
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
-import br.edu.utfpr.patogo.ui.theme.MetricMedium
-import br.edu.utfpr.patogo.ui.theme.RankGold
+import br.edu.utfpr.patogo.ui.theme.RankBronze
+import br.edu.utfpr.patogo.ui.theme.RankSilver
+import br.edu.utfpr.patogo.ui.viewmodel.RankingViewModel
+import java.text.NumberFormat
+import java.util.Locale
+
+private fun formattedPoints(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
 
 @Composable
-fun RankingScreen() {
+fun RankingScreen(currentUser: User = User(id = "seed-1", name = "Camila Rocha")) {
+    val app = LocalContext.current.applicationContext as PatoGoApplication
+    val rankingViewModel: RankingViewModel = viewModel(
+        key = "ranking-${currentUser.id}",
+        factory = viewModelFactory {
+            initializer { RankingViewModel(app.appContainer.rankingRepository, currentUser.id) }
+        }
+    )
+    val state by rankingViewModel.uiState.collectAsState()
+    val ranking = state.entries
+
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Ranking individual", style = MaterialTheme.typography.headlineLarge, color = AppOnSurface)
-        Text("Pontuações calculadas pela telemetria em tempo real.", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.75f))
+        Text("Ranking Individual", style = MaterialTheme.typography.headlineLarge, color = AppOnSurface)
+        Text(
+            "Pontuações acumuladas durante o monitoramento.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppOnSurface.copy(alpha = 0.75f)
+        )
 
-        AppCard(color = AppSurfaceHigh) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("SUA POSIÇÃO", style = MaterialTheme.typography.labelLarge, color = AppPrimary)
-                    Text("Ainda sem pontuação", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                RankingFilter.GENERAL to "Geral",
+                RankingFilter.FRIENDS to "Amigos",
+                RankingFilter.TODAY to "Hoje"
+            ).forEach { (filter, label) ->
+                val selected = state.filter == filter
+                Surface(
+                    onClick = { rankingViewModel.changeFilter(filter) },
+                    shape = CircleShape,
+                    color = if (selected) AppPrimary else AppSurfaceHigh
+                ) {
+                    Text(
+                        text = label,
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+                        color = if (selected) Color(0xFF172000) else AppOnSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
                 }
-                Icon(Icons.Default.TrendingUp, contentDescription = null, tint = AppSecondary)
             }
         }
 
-        SectionHeader(title = "Pódio da comunidade", action = "Top 3")
-        RankingRow(position = "1º", name = "Camila Rocha", score = "12.450", color = RankGold)
-        RankingRow(position = "2º", name = "Lucas Prado", score = "11.890", color = AppOnSurface.copy(alpha = 0.7f))
-        RankingRow(position = "3º", name = "Rodrigo M.", score = "10.920", color = AppSecondary)
+        if (state.isLoading) {
+            Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AppPrimary)
+            }
+        } else if (state.errorMessage != null) {
+            AppCard(color = AppSurfaceHigh) {
+                Text(state.errorMessage ?: "Erro ao carregar ranking", color = AppOnSurface)
+            }
+        } else {
+            CurrentUserCard(
+                currentUserName = currentUser.name,
+                position = state.currentUserPosition(currentUser.id),
+                entry = state.currentUserEntry(currentUser.id)
+            )
 
-        SectionHeader(title = "Pelotão principal")
-        RankingRow(position = "4", name = "Beatriz Fagundes", score = "10.430")
-        RankingRow(position = "5", name = "Thiago Albuquerque", score = "9.910")
-        RankingRow(position = "6", name = "Fernanda Souza", score = "9.580")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = AppPrimary)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Pódio da Comunidade", style = MaterialTheme.typography.titleLarge, color = AppOnSurface, modifier = Modifier.weight(1f))
+                Text("TOP 3", fontSize = 10.sp, color = AppPrimary, fontWeight = FontWeight.Bold)
+            }
+
+            if (ranking.isEmpty()) {
+                AppCard(color = AppSurface) {
+                    Text("Nenhum participante pontuou neste filtro.", color = AppOnSurface)
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    if (ranking.size > 1) {
+                        PodiumCard(person = ranking[1], position = 2, medalColor = RankSilver, modifier = Modifier.weight(1f))
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    PodiumCard(person = ranking[0], position = 1, medalColor = AppPrimary, modifier = Modifier.weight(1.12f), champion = true)
+                    if (ranking.size > 2) {
+                        PodiumCard(person = ranking[2], position = 3, medalColor = RankBronze, modifier = Modifier.weight(1f))
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+
+                if (ranking.size > 3) {
+                    SectionHeader(title = "Pelotão Principal (4º ao 10º)")
+                    ranking.drop(3).take(7).forEachIndexed { index, participant ->
+                        RankingParticipantCard(person = participant, position = index + 4)
+                    }
+                }
+                if (ranking.size > 10) {
+                    Text("Exibindo os 10 primeiros de ${ranking.size} participantes", color = AppSecondary, fontSize = 12.sp)
+                }
+            }
+
+            AppCard(color = AppSurfaceHigh) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.TrendingUp, contentDescription = null, tint = AppPrimary)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text("Continue se movimentando!", color = AppOnSurface, fontWeight = FontWeight.Bold)
+                        Text("Sua pontuação será atualizada quando novos registros forem enviados.", color = AppOnSurface.copy(alpha = 0.75f), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun RankingRow(position: String, name: String, score: String, color: androidx.compose.ui.graphics.Color = AppOnSurface) {
-    AppCard {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(position, style = MaterialTheme.typography.titleLarge, color = color)
-            Spacer(modifier = Modifier.width(14.dp))
+private fun CurrentUserCard(currentUserName: String, position: Int?, entry: RankingEntry?) {
+    AppCard(color = AppSurfaceHigh) {
+        Text("SUA POSIÇÃO", color = AppPrimary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RankingAvatar(entry?.userName ?: currentUserName, AppSecondary, Modifier.size(48.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, color = AppOnSurface)
-                Text("Ativo hoje", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.7f))
+                Text(entry?.userName ?: currentUserName, color = AppOnSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (position == null) "Sem pontos neste filtro" else "${position}º lugar no ranking", color = AppSecondary, fontSize = 11.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(score, style = MetricMedium, color = if (position == "1º") AppPrimary else AppOnSurface)
-                Text("PTS", style = MaterialTheme.typography.labelMedium, color = AppOnSurface.copy(alpha = 0.7f))
+                Text(formattedPoints(entry?.totalScore ?: 0), color = AppPrimary, fontWeight = FontWeight.Bold, fontSize = 23.sp)
+                Text("PONTOS", color = AppOnSurface.copy(alpha = 0.7f), fontSize = 9.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun PodiumCard(person: RankingEntry, position: Int, medalColor: Color, modifier: Modifier = Modifier, champion: Boolean = false) {
+    Surface(
+        modifier = modifier.height(if (champion) 216.dp else 195.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = if (champion) AppSurfaceHigh else AppSurface
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (champion) {
+                Icon(Icons.Default.EmojiEvents, contentDescription = "Primeiro lugar", tint = AppPrimary, modifier = Modifier.size(24.dp))
+            } else {
+                Text("${position}º", fontWeight = FontWeight.Bold, color = medalColor, fontSize = 15.sp)
+            }
+            Box(contentAlignment = Alignment.BottomEnd) {
+                RankingAvatar(person.userName, medalColor, Modifier.size(if (champion) 62.dp else 52.dp))
+                Box(modifier = Modifier.clip(CircleShape).background(medalColor).padding(horizontal = 5.dp, vertical = 2.dp)) {
+                    Text("${position}º", color = Color(0xFF172000), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(
+                text = person.userName,
+                color = AppOnSurface,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                maxLines = 2,
+                lineHeight = 13.sp,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text("Participante", color = AppSecondary, fontSize = 9.sp)
+            Text(formattedPoints(person.totalScore), fontSize = if (champion) 18.sp else 15.sp, color = if (champion) AppPrimary else AppOnSurface, fontWeight = FontWeight.ExtraBold)
+            Text("PTS", color = AppOnSurface.copy(alpha = 0.65f), fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun RankingParticipantCard(person: RankingEntry, position: Int) {
+    AppCard(color = AppSurface) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("$position", color = AppOnSurface, fontWeight = FontWeight.Bold, modifier = Modifier.width(22.dp))
+            RankingAvatar(person.userName, AppSecondary, Modifier.size(42.dp))
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(person.userName, color = AppOnSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                Text("Pontos acumulados", color = AppSecondary, fontSize = 11.sp, maxLines = 1)
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(formattedPoints(person.totalScore), color = AppOnSurface, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text("PTS", color = AppOnSurface.copy(alpha = 0.7f), fontSize = 9.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RankingAvatar(name: String, accent: Color, modifier: Modifier = Modifier) {
+    val initials = name.split(' ').filter { it.isNotBlank() }.take(2).map { it.first().uppercaseChar() }.joinToString("")
+    Box(modifier = modifier.clip(CircleShape).background(accent.copy(alpha = 0.17f)), contentAlignment = Alignment.Center) {
+        Text(initials, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
     }
 }
