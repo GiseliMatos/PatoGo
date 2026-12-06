@@ -60,7 +60,9 @@ fun AppNavigation() {
                     val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
                     MonitoringScreen(viewModel = monitoringViewModel)
                 }
-                AppDestination.RANKING -> RankingScreen()
+                AppDestination.RANKING -> RankingScreen(
+                    onAccelerate = { currentDestination = AppDestination.MONITORING }
+                )
                 AppDestination.GROUPS -> GroupsScreen()
                 AppDestination.LOGIN -> Unit
             }
