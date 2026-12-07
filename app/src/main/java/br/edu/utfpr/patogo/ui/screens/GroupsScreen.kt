@@ -53,11 +53,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.PatoGoApplication
 import br.edu.utfpr.patogo.data.model.GroupSummary
+import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
@@ -75,10 +77,13 @@ import java.util.Locale
 internal fun pointsText(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
 
 @Composable
-fun GroupsScreen() {
+fun GroupsScreen(
+    currentUser: User,
+    viewModelStoreOwner: ViewModelStoreOwner
+) {
     val app = LocalContext.current.applicationContext as PatoGoApplication
-    val currentUser = app.appContainer.currentUser()
     val groupsViewModel: GroupsViewModel = viewModel(
+        viewModelStoreOwner = viewModelStoreOwner,
         key = "groups-${currentUser.id}",
         factory = viewModelFactory {
             initializer { GroupsViewModel(app.appContainer.groupRepository, currentUser) }
@@ -135,6 +140,7 @@ fun GroupsScreen() {
                         position = state.groups.indexOf(selected) + 1,
                         currentUser = currentUser,
                         rankingRepository = app.appContainer.rankingRepository,
+                        userProfileRepository = app.appContainer.userProfileRepository,
                         onBack = { goBack() },
                         onNotice = { message -> scope.launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Short) } }
                     )

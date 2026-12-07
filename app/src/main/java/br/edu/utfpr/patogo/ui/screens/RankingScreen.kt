@@ -37,12 +37,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.PatoGoApplication
 import br.edu.utfpr.patogo.data.model.RankingEntry
 import br.edu.utfpr.patogo.data.model.RankingFilter
+import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.components.SectionHeader
@@ -60,10 +62,14 @@ import java.util.Locale
 private fun formattedPoints(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
 
 @Composable
-fun RankingScreen(onAccelerate: () -> Unit) {
+fun RankingScreen(
+    currentUser: User,
+    viewModelStoreOwner: ViewModelStoreOwner,
+    onAccelerate: () -> Unit
+) {
     val app = LocalContext.current.applicationContext as PatoGoApplication
-    val currentUser = app.appContainer.currentUser()
     val rankingViewModel: RankingViewModel = viewModel(
+        viewModelStoreOwner = viewModelStoreOwner,
         key = "ranking-${currentUser.id}",
         factory = viewModelFactory {
             initializer { RankingViewModel(app.appContainer.rankingRepository, currentUser.id) }

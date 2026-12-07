@@ -57,20 +57,24 @@ private fun Query.observeSnapshots(): Flow<QuerySnapshot> = callbackFlow {
     awaitClose { registration.remove() }
 }
 
-private fun DocumentSnapshot.toPacket(): TelemetryPayload? = TelemetryPayload(
-    userId = getString("userId") ?: return null,
-    userName = getString("userName") ?: return null,
-    timestamp = getLong("timestamp") ?: return null,
-    activityScore = getLong("activityScore")?.toInt() ?: return null
-)
+private fun DocumentSnapshot.toPacket(): TelemetryPayload? {
+    return TelemetryPayload(
+        userId = getString("userId") ?: return null,
+        userName = getString("userName") ?: return null,
+        timestamp = getLong("timestamp") ?: return null,
+        activityScore = getLong("activityScore")?.toInt() ?: return null
+    )
+}
 
-private fun DocumentSnapshot.toGroup(): Group? = Group(
-    id = id,
-    name = getString("name") ?: return null,
-    code = getString("code") ?: return null,
-    ownerId = getString("ownerId") ?: return null,
-    memberIds = (get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-)
+private fun DocumentSnapshot.toGroup(): Group? {
+    return Group(
+        id = id,
+        name = getString("name") ?: return null,
+        code = getString("code") ?: return null,
+        ownerId = getString("ownerId") ?: return null,
+        memberIds = (get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+    )
+}
 
 /** Envia cada pacote como um documento da coleção "telemetry". */
 class FirestoreTelemetryRepository(

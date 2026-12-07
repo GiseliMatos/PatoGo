@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,6 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.edu.utfpr.patogo.ui.components.AppBottomBar
 import br.edu.utfpr.patogo.ui.components.AppTopBar
@@ -50,6 +54,15 @@ fun AppNavigation() {
             errorMessage = authState.errorMessage
         )
         return
+    }
+
+    val rankingGroupsOwner = remember(user.id) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(rankingGroupsOwner) {
+        onDispose { rankingGroupsOwner.viewModelStore.clear() }
     }
 
     Scaffold(
@@ -86,34 +99,39 @@ fun AppNavigation() {
                 targetState = currentDestination,
                 transitionSpec = {
                     (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
-                        (slideOutHorizontally { -it / 5 } + fadeOut())
+                            (slideOutHorizontally { -it / 5 } + fadeOut())
                 },
                 label = "screen_transition"
             ) { destination ->
-              when (destination) {
-                AppDestination.HOME -> HomeScreen(
-                    user = user,
-                    onStartMonitoring = { currentDestination = AppDestination.MONITORING }
-                )
+                when (destination) {
+                    AppDestination.HOME -> HomeScreen(
+                        user = user,
+                        onStartMonitoring = { currentDestination = AppDestination.MONITORING }
+                    )
 
-                AppDestination.MONITORING -> {
-                    val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
-                    MonitoringScreen(viewModel = monitoringViewModel)
+                    AppDestination.MONITORING -> {
+                        val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
+                        MonitoringScreen(viewModel = monitoringViewModel)
+                    }
+
+                    AppDestination.RANKING -> RankingScreen(
+                        currentUser = user,
+                        viewModelStoreOwner = rankingGroupsOwner,
+                        onAccelerate = { currentDestination = AppDestination.MONITORING }
+                    )
+
+                    AppDestination.GROUPS -> GroupsScreen(
+                        currentUser = user,
+                        viewModelStoreOwner = rankingGroupsOwner
+                    )
+                    AppDestination.PROFILE -> ProfileScreen(
+                        user = user,
+                        onBack = { currentDestination = AppDestination.HOME },
+                        onSignOut = { authViewModel.signOut() },
+                        onStartTraining = { currentDestination = AppDestination.MONITORING }
+                    )
+                    AppDestination.LOGIN -> Unit
                 }
-
-                AppDestination.RANKING -> RankingScreen(
-                    onAccelerate = { currentDestination = AppDestination.MONITORING }
-                )
-
-                AppDestination.GROUPS -> GroupsScreen()
-                AppDestination.PROFILE -> ProfileScreen(
-                    user = user,
-                    onBack = { currentDestination = AppDestination.HOME },
-                    onSignOut = { authViewModel.signOut() },
-                    onStartTraining = { currentDestination = AppDestination.MONITORING }
-                )
-                AppDestination.LOGIN -> Unit
-              }
             }
         }
     }

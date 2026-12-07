@@ -17,11 +17,13 @@ import br.edu.utfpr.patogo.data.model.RankingEntry
 import br.edu.utfpr.patogo.data.model.RankingFilter
 import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.data.repository.RankingRepository
+import br.edu.utfpr.patogo.data.repository.UserProfileRepository
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSurface
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 internal fun GroupDetailsScreen(
@@ -29,6 +31,7 @@ internal fun GroupDetailsScreen(
     position: Int,
     currentUser: User,
     rankingRepository: RankingRepository,
+    userProfileRepository: UserProfileRepository,
     onBack: () -> Unit,
     onNotice: (String) -> Unit
 ) {
@@ -36,12 +39,31 @@ internal fun GroupDetailsScreen(
     val isMember = currentUser.id in group.memberIds
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var rankingError by remember(group.id) { mutableStateOf(false) }
-    val rankingFlow = remember(rankingRepository, currentUser.id, group.id) {
-        rankingRepository.observeRanking(RankingFilter.GENERAL, currentUser.id)
-            .catch { rankingError = true }
+    var rankingError by remember(group.id, currentUser.id, isMember) { mutableStateOf(false) }
+    val rankingFlow = remember(rankingRepository, currentUser.id, group.id, isMember) {
+        if (isMember) {
+            rankingRepository.observeRanking(RankingFilter.GENERAL, currentUser.id)
+                .catch { rankingError = true }
+        } else {
+            flowOf(emptyList())
+        }
     }
-    val ranking by rankingFlow.collectAsState(initial = null as List<RankingEntry>?)
+    val ranking = key(rankingFlow) {
+        rankingFlow.collectAsState(initial = null as List<RankingEntry>?).value
+    }
+    val profileIds = group.memberIds.filter { it != currentUser.id }.distinct().sorted()
+    var profileError by remember(group.id, currentUser.id, isMember, profileIds) { mutableStateOf(false) }
+    val profilesFlow = remember(userProfileRepository, currentUser.id, group.id, isMember, profileIds) {
+        if (isMember) {
+            userProfileRepository.observeNames(profileIds)
+                .catch { profileError = true }
+        } else {
+            flowOf(emptyMap())
+        }
+    }
+    val profiles = key(profilesFlow) {
+        profilesFlow.collectAsState(initial = null as Map<String, String>?).value
+    }
     val scores = ranking.orEmpty().associateBy { it.userId }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -89,7 +111,15 @@ internal fun GroupDetailsScreen(
                     items(members.size) { index ->
                         val id = members[index]
                         val entry = scores[id]
-                        val name = if (id == currentUser.id) "${currentUser.name} (você)" else entry?.userName ?: "Nome indisponível"
+                        val name = if (id == currentUser.id) {
+                            "${currentUser.name} (você)"
+                        } else {
+                            profiles?.get(id) ?: entry?.userName ?: if (profiles == null && !profileError) {
+                                "Carregando nome..."
+                            } else {
+                                "Nome indisponível"
+                            }
+                        }
                         AppCard(color = AppSurface) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -100,8 +130,8 @@ internal fun GroupDetailsScreen(
                             }
                         }
                     }
-                    if (members.any { it != currentUser.id && it !in scores }) {
-                        item { Text("O ranking ainda não fornece nomes de integrantes sem registros de atividade.", style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.72f)) }
+                    if (profileError) {
+                        item { Text("Não foi possível consultar os perfis dos integrantes.", style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.72f)) }
                     }
                 }
             } else {
