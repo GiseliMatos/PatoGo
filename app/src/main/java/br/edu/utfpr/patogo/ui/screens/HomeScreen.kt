@@ -31,6 +31,7 @@ import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.MetricCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.components.SectionHeader
+import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSecondary
@@ -39,7 +40,7 @@ import br.edu.utfpr.patogo.ui.theme.AppSurfaceHighest
 import br.edu.utfpr.patogo.ui.theme.MetricMedium
 
 @Composable
-fun HomeScreen(onStartMonitoring: () -> Unit) {
+fun HomeScreen(user: User, onStartMonitoring: () -> Unit) {
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
@@ -48,7 +49,7 @@ fun HomeScreen(onStartMonitoring: () -> Unit) {
     ) {
         Column {
             Text(
-                text = "Olá, Mariana",
+                text = "Olá, ${user.name.substringBefore(' ')}",
                 style = MaterialTheme.typography.headlineMedium,
                 color = AppOnSurface
             )

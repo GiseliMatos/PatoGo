@@ -7,9 +7,13 @@ import br.edu.utfpr.patogo.data.remote.mock.MockRankingRepository
 import br.edu.utfpr.patogo.data.remote.mock.MockTelemetryRepository
 import br.edu.utfpr.patogo.data.repository.ActivityRepository
 import br.edu.utfpr.patogo.data.repository.ActivityRepositoryImpl
+import br.edu.utfpr.patogo.data.repository.AuthRepository
+import br.edu.utfpr.patogo.data.repository.FirebaseAuthRepository
+import br.edu.utfpr.patogo.data.repository.FirestoreUserProfileRepository
 import br.edu.utfpr.patogo.data.repository.GroupRepository
 import br.edu.utfpr.patogo.data.repository.RankingRepository
 import br.edu.utfpr.patogo.data.repository.TelemetryRepository
+import br.edu.utfpr.patogo.data.repository.UserProfileRepository
 import br.edu.utfpr.patogo.data.service.ActivityService
 import br.edu.utfpr.patogo.data.sync.TelemetrySyncManager
 import kotlinx.coroutines.CoroutineScope
@@ -28,8 +32,9 @@ class AppContainer {
         activityService = activityService
     )
 
-    // ---- Backend remoto (Dev 4) ----
-    // FASE 1: mock em memória. FASE 3: trocar as 3 linhas abaixo pelas versões Firestore.
+    val authRepository: AuthRepository = FirebaseAuthRepository()
+    val userProfileRepository: UserProfileRepository = FirestoreUserProfileRepository()
+
     private val backend = InMemoryBackend()
     val telemetryRepository: TelemetryRepository = MockTelemetryRepository(backend)
     val rankingRepository: RankingRepository = MockRankingRepository(backend)
@@ -37,6 +42,6 @@ class AppContainer {
 
     val telemetrySyncManager = TelemetrySyncManager(telemetryRepository, applicationScope)
 
-    // PROVISÓRIO: enquanto o login social (Dev 2) não entrega a sessão, usamos um usuário local.
-    fun currentUser(): User = User(id = "local-user", name = "Usuário Local")
+    fun currentUser(): User = authRepository.currentUser()
+        ?: User(id = "local-user", name = "Usuário Local")
 }

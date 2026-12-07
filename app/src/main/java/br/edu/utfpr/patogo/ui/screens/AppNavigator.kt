@@ -14,5 +14,6 @@ enum class AppDestination {
     HOME,
     MONITORING,
     RANKING,
-    GROUPS
+    GROUPS,
+    PROFILE
 }
