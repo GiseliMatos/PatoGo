@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "801215374637",
+    "project_id": "patogo-3ac33",
+    "storage_bucket": "patogo-3ac33.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:801215374637:android:694d02bf60bf7403125fa4",
+        "android_client_info": {
+          "package_name": "br.edu.utfpr.patogo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "801215374637-p8ff9db6ibv5aejd0qd7320mc4bkg5ha.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "br.edu.utfpr.patogo",
+            "certificate_hash": "482c6e59c0abec94557ea39765ff2cb7660fe970"
+          }
+        },
+        {
+          "client_id": "801215374637-6daqudlsblmebj5mieeodfj6g08j1o43.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdMHQI_TRgo4MO1s6Qrbm1l9DneZG3x58"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "801215374637-6daqudlsblmebj5mieeodfj6g08j1o43.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

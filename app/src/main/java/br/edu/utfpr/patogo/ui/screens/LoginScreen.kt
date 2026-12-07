@@ -1,6 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,17 +12,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
@@ -33,15 +29,20 @@ import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 import br.edu.utfpr.patogo.ui.theme.AppSecondary
 
 @Composable
-fun LoginScreen(onLogin: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .background(AppBackground)
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+fun LoginScreen(
+    onGoogleLogin: () -> Unit,
+    isLoading: Boolean = false,
+    errorMessage: String? = null
+) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(AppBackground),
+        contentAlignment = Alignment.Center
     ) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp)
+      ) {
         Surface(
             modifier = Modifier.padding(top = 12.dp),
             shape = MaterialTheme.shapes.extraLarge,
@@ -67,34 +68,21 @@ fun LoginScreen(onLogin: () -> Unit) {
             color = AppOnSurface.copy(alpha = 0.78f)
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+        PrimaryActionButton(
+            text = if (isLoading) "Entrando..." else "Continuar com Google",
+            enabled = !isLoading,
+            onClick = onGoogleLogin
+        )
 
-        AppCard(color = AppSurfaceHigh) {
+        if (errorMessage != null) {
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "DESAFIO ATIVO HOJE",
-                style = MaterialTheme.typography.labelLarge,
-                color = AppPrimary
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "15 minutos de atividade física transformam seu dia.",
-                style = MaterialTheme.typography.headlineSmall,
-                color = AppOnSurface
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "Entre com sua conta para sincronizar sensores, pontuação e ranking.",
+                text = errorMessage,
                 style = MaterialTheme.typography.bodyMedium,
-                color = AppOnSurface.copy(alpha = 0.78f)
+                color = AppSecondary
             )
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-        PrimaryActionButton(text = "Continuar com Google", onClick = onLogin)
-        Spacer(modifier = Modifier.height(12.dp))
-        SocialButton(text = "Continuar com Apple ID", onClick = onLogin)
-        Spacer(modifier = Modifier.height(12.dp))
-        SocialButton(text = "Continuar com Facebook", onClick = onLogin)
 
         Spacer(modifier = Modifier.height(24.dp))
         AppCard(color = AppBackground) {
@@ -110,23 +98,6 @@ fun LoginScreen(onLogin: () -> Unit) {
                 color = AppOnSurface.copy(alpha = 0.78f)
             )
         }
-    }
-}
-
-@Composable
-private fun SocialButton(text: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = AppSurfaceHigh,
-            contentColor = AppOnSurface
-        ),
-        border = null
-    ) {
-        Icon(Icons.Default.Fingerprint, contentDescription = null)
-        Text(text = text, modifier = Modifier.padding(start = 10.dp))
+      }
     }
 }
