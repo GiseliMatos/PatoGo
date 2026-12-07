@@ -20,6 +20,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import br.edu.utfpr.patogo.data.model.User
+import br.edu.utfpr.patogo.data.remote.firestore.FirestoreGroupRepository
+import br.edu.utfpr.patogo.data.remote.firestore.FirestoreRankingRepository
+import br.edu.utfpr.patogo.data.remote.firestore.FirestoreTelemetryRepository
 
 class AppContainer {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -35,10 +38,16 @@ class AppContainer {
     val authRepository: AuthRepository = FirebaseAuthRepository()
     val userProfileRepository: UserProfileRepository = FirestoreUserProfileRepository()
 
-    private val backend = InMemoryBackend()
-    val telemetryRepository: TelemetryRepository = MockTelemetryRepository(backend)
-    val rankingRepository: RankingRepository = MockRankingRepository(backend)
-    val groupRepository: GroupRepository = MockGroupRepository(backend)
+    // true = servidor real (Firestore). false = dados de exemplo em memória (demo sem internet).
+    private val useFirestore = true
+
+    private val backend by lazy { InMemoryBackend() }
+    val telemetryRepository: TelemetryRepository =
+        if (useFirestore) FirestoreTelemetryRepository() else MockTelemetryRepository(backend)
+    val rankingRepository: RankingRepository =
+        if (useFirestore) FirestoreRankingRepository() else MockRankingRepository(backend)
+    val groupRepository: GroupRepository =
+        if (useFirestore) FirestoreGroupRepository() else MockGroupRepository(backend)
 
     val telemetrySyncManager = TelemetrySyncManager(telemetryRepository, applicationScope)
 
