@@ -26,13 +26,22 @@ import br.edu.utfpr.patogo.ui.components.AppTopBar
 import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.viewmodel.AuthViewModel
 import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
+import br.edu.utfpr.patogo.PatoGoApplication
 
 @Composable
 fun AppNavigation() {
     val activity = LocalContext.current as Activity
+    val application = LocalContext.current.applicationContext as PatoGoApplication
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory)
     val authState by authViewModel.uiState.collectAsState()
+    val sessions by application.appContainer.activityRepository.observeSessions().collectAsState()
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.LOGIN) }
+    var topLevelNavigationRequest by rememberSaveable { mutableStateOf(0) }
+
+    fun navigateTo(destination: AppDestination) {
+        topLevelNavigationRequest += 1
+        currentDestination = destination
+    }
 
     LaunchedEffect(authState.user?.id) {
         currentDestination = if (authState.user == null) {
@@ -57,6 +66,8 @@ fun AppNavigation() {
         topBar = {
             AppTopBar(
                 title = "PatoGo",
+                profilePhotoUrl = user.photoUrl,
+                showProfileAction = currentDestination != AppDestination.PROFILE,
                 section = when (currentDestination) {
                     AppDestination.HOME -> "INÍCIO"
                     AppDestination.MONITORING -> "MONITORAR"
@@ -65,14 +76,14 @@ fun AppNavigation() {
                     AppDestination.PROFILE -> "PERFIL"
                     AppDestination.LOGIN -> "LOGIN"
                 },
-                onProfileClick = { currentDestination = AppDestination.PROFILE }
+                onProfileClick = { navigateTo(AppDestination.PROFILE) }
             )
         },
         bottomBar = {
             if (currentDestination != AppDestination.PROFILE) {
                 AppBottomBar(
                     selectedDestination = currentDestination,
-                    onDestinationSelected = { currentDestination = it }
+                    onDestinationSelected = { navigateTo(it) }
                 )
             }
         }
@@ -93,7 +104,8 @@ fun AppNavigation() {
               when (destination) {
                 AppDestination.HOME -> HomeScreen(
                     user = user,
-                    onStartMonitoring = { currentDestination = AppDestination.MONITORING }
+                    sessions = sessions,
+                    onStartMonitoring = { navigateTo(AppDestination.MONITORING) }
                 )
 
                 AppDestination.MONITORING -> {
@@ -102,15 +114,18 @@ fun AppNavigation() {
                 }
 
                 AppDestination.RANKING -> RankingScreen(
-                    onAccelerate = { currentDestination = AppDestination.MONITORING }
+                    onAccelerate = { navigateTo(AppDestination.MONITORING) }
                 )
 
-                AppDestination.GROUPS -> GroupsScreen()
+                AppDestination.GROUPS -> GroupsScreen(
+                    rootNavigationRequest = topLevelNavigationRequest
+                )
                 AppDestination.PROFILE -> ProfileScreen(
                     user = user,
-                    onBack = { currentDestination = AppDestination.HOME },
+                    sessions = sessions,
+                    onBack = { navigateTo(AppDestination.HOME) },
                     onSignOut = { authViewModel.signOut() },
-                    onStartTraining = { currentDestination = AppDestination.MONITORING }
+                    onStartTraining = { navigateTo(AppDestination.MONITORING) }
                 )
                 AppDestination.LOGIN -> Unit
               }

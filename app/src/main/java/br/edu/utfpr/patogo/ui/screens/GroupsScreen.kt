@@ -75,7 +75,7 @@ import java.util.Locale
 internal fun pointsText(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
 
 @Composable
-fun GroupsScreen() {
+fun GroupsScreen(rootNavigationRequest: Int = 0) {
     val app = LocalContext.current.applicationContext as PatoGoApplication
     val currentUser = app.appContainer.currentUser()
     val groupsViewModel: GroupsViewModel = viewModel(
@@ -94,6 +94,14 @@ fun GroupsScreen() {
     var page by rememberSaveable { mutableStateOf("main") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var previousPage by rememberSaveable { mutableStateOf("main") }
+
+    LaunchedEffect(rootNavigationRequest) {
+        page = "main"
+        selectedId = null
+        previousPage = "main"
+        activeDialog = null
+    }
+
     fun openDetails(id: String) {
         previousPage = page
         selectedId = id
