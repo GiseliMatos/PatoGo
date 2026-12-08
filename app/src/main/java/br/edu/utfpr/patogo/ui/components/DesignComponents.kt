@@ -1,9 +1,11 @@
 package br.edu.utfpr.patogo.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedContent
@@ -18,7 +20,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
@@ -29,6 +34,7 @@ import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 fun AppCard(
     modifier: Modifier = Modifier,
     color: Color = AppSurface,
+    contentPadding: androidx.compose.ui.unit.Dp = 18.dp,
     content: @Composable () -> Unit
 ) {
     Surface(
@@ -36,7 +42,7 @@ fun AppCard(
         shape = RoundedCornerShape(24.dp),
         color = color
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column(modifier = Modifier.padding(contentPadding)) {
             content()
         }
     }
@@ -73,18 +79,32 @@ fun PrimaryActionButton(
 fun MetricCard(
     value: String,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    valueStyle: TextStyle = MaterialTheme.typography.headlineMedium,
+    contentPadding: androidx.compose.ui.unit.Dp = 18.dp
 ) {
-    AppCard(modifier = modifier, color = AppSurfaceHigh) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium,
-            color = AppOnSurface
-        )
+    AppCard(modifier = modifier, color = AppSurfaceHigh, contentPadding = contentPadding) {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = value,
+                style = valueStyle,
+                color = AppOnSurface,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center
+            )
+        }
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelMedium,
-            color = AppOnSurface.copy(alpha = 0.72f)
+            color = AppOnSurface.copy(alpha = 0.72f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
