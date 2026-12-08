@@ -10,11 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/**
- * "Servidor" em memória usado enquanto o Firebase não está pronto.
- * Os 3 repositórios mock compartilham a MESMA instância, então um pacote enviado
- * pelo Dev 3 aparece no ranking do Dev 5 e muda a média dos grupos.
- */
 class InMemoryBackend(seed: Boolean = true) {
     private val _packets = MutableStateFlow(if (seed) SeedData.packets() else emptyList())
     private val _groups = MutableStateFlow(if (seed) SeedData.groups() else emptyList())
@@ -26,6 +21,15 @@ class InMemoryBackend(seed: Boolean = true) {
     fun addGroup(group: Group) = _groups.update { it + group }
     fun replaceGroup(group: Group) =
         _groups.update { list -> list.map { if (it.id == group.id) group else it } }
+
+    fun changeGroup(groupId: String, change: (Group) -> Group?) {
+        _groups.update { list ->
+            val group = list.firstOrNull { it.id == groupId }
+                ?: throw IllegalStateException("Grupo indisponível")
+            val updated = change(group)
+            list.mapNotNull { if (it.id == groupId) updated else it }
+        }
+    }
 }
 
 private object SeedData {

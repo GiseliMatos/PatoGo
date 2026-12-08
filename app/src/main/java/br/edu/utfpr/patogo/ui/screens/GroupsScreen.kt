@@ -77,14 +77,11 @@ import java.util.Locale
 internal fun pointsText(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
 
 @Composable
-<<<<<<< HEAD
 fun GroupsScreen(
     currentUser: User,
-    viewModelStoreOwner: ViewModelStoreOwner
+    viewModelStoreOwner: ViewModelStoreOwner,
+    rootNavigationRequest: Int = 0
 ) {
-=======
-fun GroupsScreen(rootNavigationRequest: Int = 0) {
->>>>>>> main
     val app = LocalContext.current.applicationContext as PatoGoApplication
     val groupsViewModel: GroupsViewModel = viewModel(
         viewModelStoreOwner = viewModelStoreOwner,
@@ -97,6 +94,28 @@ fun GroupsScreen(rootNavigationRequest: Int = 0) {
     var activeDialog by rememberSaveable { mutableStateOf<String?>(null) }
     var groupName by rememberSaveable { mutableStateOf("") }
     var inviteCode by rememberSaveable { mutableStateOf("") }
+    var actionGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    var actionGroupName by rememberSaveable { mutableStateOf("") }
+    var actionMemberId by rememberSaveable { mutableStateOf<String?>(null) }
+    var actionMemberName by rememberSaveable { mutableStateOf("") }
+
+    fun openGroupAction(action: String, group: GroupSummary, memberId: String? = null, memberName: String = "") {
+        if (state.isSubmitting) return
+        groupsViewModel.clearNotice()
+        actionGroupId = group.group.id
+        actionGroupName = group.group.name
+        actionMemberId = memberId
+        actionMemberName = memberName
+        groupName = group.group.name
+        activeDialog = action
+    }
+
+    fun closeDialog() {
+        activeDialog = null
+        actionGroupId = null
+        actionMemberId = null
+        groupsViewModel.clearNotice()
+    }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -109,6 +128,10 @@ fun GroupsScreen(rootNavigationRequest: Int = 0) {
         selectedId = null
         previousPage = "main"
         activeDialog = null
+        actionGroupId = null
+        actionGroupName = ""
+        actionMemberId = null
+        actionMemberName = ""
     }
 
     fun openDetails(id: String) {
@@ -125,11 +148,12 @@ fun GroupsScreen(rootNavigationRequest: Int = 0) {
 
     LaunchedEffect(state.successCount) {
         if (state.successCount > 0 && state.notice != null && activeDialog != null) {
-            activeDialog = null
+            val completedAction = activeDialog
+            val message = state.notice.orEmpty()
+            closeDialog()
             groupName = ""
             inviteCode = ""
-            val message = state.notice.orEmpty()
-            groupsViewModel.clearNotice()
+            if (completedAction == "delete" || completedAction == "leave") goBack()
             snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
         }
     }
@@ -154,7 +178,12 @@ fun GroupsScreen(rootNavigationRequest: Int = 0) {
                         rankingRepository = app.appContainer.rankingRepository,
                         userProfileRepository = app.appContainer.userProfileRepository,
                         onBack = { goBack() },
-                        onNotice = { message -> scope.launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Short) } }
+                        onNotice = { message -> scope.launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Short) } },
+                        onRename = { openGroupAction("rename", selected) },
+                        onDelete = { openGroupAction("delete", selected) },
+                        onLeave = { openGroupAction("leave", selected) },
+                        onRemove = { id, name -> openGroupAction("remove", selected, id, name) },
+                        actionsEnabled = !state.isSubmitting
                     )
                 } else {
                     Column(Modifier.padding(16.dp)) {
@@ -271,6 +300,48 @@ fun GroupsScreen(rootNavigationRequest: Int = 0) {
             onDismiss = { activeDialog = null; groupsViewModel.clearNotice() },
             onConfirm = { groupsViewModel.joinGroup(inviteCode) }
         )
+        "rename" -> GroupInputDialog(
+            title = "Editar nome do grupo",
+            fieldLabel = "Nome do grupo",
+            value = groupName,
+            onValueChange = { groupName = it },
+            submitting = state.isSubmitting,
+            errorMessage = state.notice.takeIf { state.noticeIsError },
+            onDismiss = { closeDialog() },
+            onConfirm = { actionGroupId?.let { groupsViewModel.renameGroup(it, groupName) } },
+            confirmLabel = "Salvar"
+        )
+        "delete" -> GroupConfirmationDialog(
+            title = "Excluir grupo?",
+            message = "Tem certeza de que deseja excluir o grupo $actionGroupName? Essa ação não poderá ser desfeita.",
+            confirmLabel = "Excluir",
+            submitting = state.isSubmitting,
+            errorMessage = state.notice.takeIf { state.noticeIsError },
+            onDismiss = { closeDialog() },
+            onConfirm = { actionGroupId?.let { groupsViewModel.deleteGroup(it) } }
+        )
+        "leave" -> GroupConfirmationDialog(
+            title = "Sair do grupo?",
+            message = "Tem certeza de que deseja sair do grupo $actionGroupName?",
+            confirmLabel = "Sair",
+            submitting = state.isSubmitting,
+            errorMessage = state.notice.takeIf { state.noticeIsError },
+            onDismiss = { closeDialog() },
+            onConfirm = { actionGroupId?.let { groupsViewModel.leaveGroup(it) } }
+        )
+        "remove" -> GroupConfirmationDialog(
+            title = "Remover integrante?",
+            message = "Tem certeza de que deseja remover $actionMemberName do grupo $actionGroupName?",
+            confirmLabel = "Remover",
+            submitting = state.isSubmitting,
+            errorMessage = state.notice.takeIf { state.noticeIsError },
+            onDismiss = { closeDialog() },
+            onConfirm = {
+                val id = actionGroupId
+                val memberId = actionMemberId
+                if (id != null && memberId != null) groupsViewModel.removeMember(id, memberId)
+            }
+        )
     }
 }
 
@@ -283,7 +354,8 @@ private fun GroupInputDialog(
     submitting: Boolean,
     errorMessage: String?,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    confirmLabel: String = "Confirmar"
 ) {
     AlertDialog(
         onDismissRequest = { if (!submitting) onDismiss() },
@@ -295,6 +367,7 @@ private fun GroupInputDialog(
                     onValueChange = onValueChange,
                     label = { Text(fieldLabel) },
                     singleLine = true,
+                    enabled = !submitting,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (errorMessage != null) {
@@ -305,13 +378,46 @@ private fun GroupInputDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = value.isNotBlank() && !submitting) {
-                Text(if (submitting) "Salvando..." else "Confirmar")
+                Text(if (submitting) "Salvando..." else confirmLabel)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !submitting) {
                 Text("Cancelar")
             }
+        }
+    )
+}
+
+@Composable
+private fun GroupConfirmationDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    submitting: Boolean,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { if (!submitting) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column {
+                Text(message)
+                if (errorMessage != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !submitting) {
+                Text(if (submitting) "Salvando..." else confirmLabel, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !submitting) { Text("Cancelar") }
         }
     )
 }

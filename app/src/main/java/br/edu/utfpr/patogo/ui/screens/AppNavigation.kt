@@ -1,6 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
-import android.app.Activity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,16 +25,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.ui.components.AppBottomBar
 import br.edu.utfpr.patogo.ui.components.AppTopBar
 import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.viewmodel.AuthViewModel
+import br.edu.utfpr.patogo.ui.viewmodel.HomeViewModel
 import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
 import br.edu.utfpr.patogo.PatoGoApplication
 
 @Composable
 fun AppNavigation() {
-    val activity = LocalContext.current as Activity
+    val activity = LocalActivity.current ?: return
     val application = LocalContext.current.applicationContext as PatoGoApplication
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory)
     val authState by authViewModel.uiState.collectAsState()
@@ -65,13 +68,13 @@ fun AppNavigation() {
         return
     }
 
-    val rankingGroupsOwner = remember(user.id) {
+    val sessionViewModelOwner = remember(user.id) {
         object : ViewModelStoreOwner {
             override val viewModelStore = ViewModelStore()
         }
     }
-    DisposableEffect(rankingGroupsOwner) {
-        onDispose { rankingGroupsOwner.viewModelStore.clear() }
+    DisposableEffect(sessionViewModelOwner) {
+        onDispose { sessionViewModelOwner.viewModelStore.clear() }
     }
 
     Scaffold(
@@ -114,20 +117,24 @@ fun AppNavigation() {
                 },
                 label = "screen_transition"
             ) { destination ->
-<<<<<<< HEAD
                 when (destination) {
-                    AppDestination.HOME -> HomeScreen(
-                        user = user,
-                        onStartMonitoring = { currentDestination = AppDestination.MONITORING }
-                    )
-=======
-              when (destination) {
-                AppDestination.HOME -> HomeScreen(
-                    user = user,
-                    sessions = sessions,
-                    onStartMonitoring = { navigateTo(AppDestination.MONITORING) }
-                )
->>>>>>> main
+                    AppDestination.HOME -> {
+                        val homeViewModel: HomeViewModel = viewModel(
+                            viewModelStoreOwner = sessionViewModelOwner,
+                            key = "home-${user.id}",
+                            factory = viewModelFactory {
+                                initializer {
+                                    HomeViewModel(application.appContainer.rankingRepository, user.id)
+                                }
+                            }
+                        )
+                        HomeScreen(
+                            user = user,
+                            sessions = sessions,
+                            viewModel = homeViewModel,
+                            onStartMonitoring = { navigateTo(AppDestination.MONITORING) }
+                        )
+                    }
 
                     AppDestination.MONITORING -> {
                         val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
@@ -136,42 +143,24 @@ fun AppNavigation() {
 
                     AppDestination.RANKING -> RankingScreen(
                         currentUser = user,
-                        viewModelStoreOwner = rankingGroupsOwner,
-                        onAccelerate = { currentDestination = AppDestination.MONITORING }
+                        viewModelStoreOwner = sessionViewModelOwner,
+                        onAccelerate = { navigateTo(AppDestination.MONITORING) }
                     )
 
                     AppDestination.GROUPS -> GroupsScreen(
                         currentUser = user,
-                        viewModelStoreOwner = rankingGroupsOwner
+                        viewModelStoreOwner = sessionViewModelOwner,
+                        rootNavigationRequest = topLevelNavigationRequest
                     )
                     AppDestination.PROFILE -> ProfileScreen(
                         user = user,
-                        onBack = { currentDestination = AppDestination.HOME },
+                        sessions = sessions,
+                        onBack = { navigateTo(AppDestination.HOME) },
                         onSignOut = { authViewModel.signOut() },
-                        onStartTraining = { currentDestination = AppDestination.MONITORING }
+                        onStartTraining = { navigateTo(AppDestination.MONITORING) }
                     )
                     AppDestination.LOGIN -> Unit
                 }
-<<<<<<< HEAD
-=======
-
-                AppDestination.RANKING -> RankingScreen(
-                    onAccelerate = { navigateTo(AppDestination.MONITORING) }
-                )
-
-                AppDestination.GROUPS -> GroupsScreen(
-                    rootNavigationRequest = topLevelNavigationRequest
-                )
-                AppDestination.PROFILE -> ProfileScreen(
-                    user = user,
-                    sessions = sessions,
-                    onBack = { navigateTo(AppDestination.HOME) },
-                    onSignOut = { authViewModel.signOut() },
-                    onStartTraining = { navigateTo(AppDestination.MONITORING) }
-                )
-                AppDestination.LOGIN -> Unit
-              }
->>>>>>> main
             }
         }
     }
