@@ -32,15 +32,24 @@ import br.edu.utfpr.patogo.ui.components.MetricCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.components.SectionHeader
 import br.edu.utfpr.patogo.data.model.User
+import br.edu.utfpr.patogo.data.model.ActivityLevel
+import br.edu.utfpr.patogo.data.model.ActivitySession
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSecondary
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHighest
 import br.edu.utfpr.patogo.ui.theme.MetricMedium
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
-fun HomeScreen(user: User, onStartMonitoring: () -> Unit) {
+fun HomeScreen(
+    user: User,
+    sessions: List<ActivitySession>,
+    onStartMonitoring: () -> Unit
+) {
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
@@ -106,20 +115,26 @@ fun HomeScreen(user: User, onStartMonitoring: () -> Unit) {
         }
 
         SectionHeader(title = "Minha atividade", action = "Hoje")
-        AppCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ActivityIcon(iconColor = AppSecondary) {
-                    Icon(Icons.Default.MonitorHeart, contentDescription = null, tint = AppSecondary)
+        if (sessions.isEmpty()) {
+            AppCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ActivityIcon(iconColor = AppSecondary) {
+                        Icon(Icons.Default.MonitorHeart, contentDescription = null, tint = AppSecondary)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Nenhuma sessão registrada", style = MaterialTheme.typography.titleMedium, color = AppOnSurface)
+                        Text("Finalize um treino para ver seu histórico aqui.", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.7f))
+                    }
+                    Icon(Icons.Default.Timer, contentDescription = null, tint = AppOnSurface.copy(alpha = 0.5f))
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Nenhuma sessão registrada", style = MaterialTheme.typography.titleMedium, color = AppOnSurface)
-                    Text("Comece a monitorar para aparecer aqui.", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.7f))
-                }
-                Icon(Icons.Default.Timer, contentDescription = null, tint = AppOnSurface.copy(alpha = 0.5f))
+            }
+        } else {
+            sessions.sortedByDescending { it.timestamp }.take(5).forEach { session ->
+                RecentSessionCard(session)
             }
         }
 
@@ -135,6 +150,39 @@ fun HomeScreen(user: User, onStartMonitoring: () -> Unit) {
                     Text("Ainda não classificado", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RecentSessionCard(session: ActivitySession) {
+    val date = DateTimeFormatter.ofPattern("dd/MM • HH:mm")
+        .withZone(ZoneId.systemDefault())
+        .format(Instant.ofEpochMilli(session.timestamp))
+    val minutes = session.durationSeconds / 60
+    val seconds = session.durationSeconds % 60
+    val intensity = when (session.activityLevel) {
+        ActivityLevel.LOW -> "Leve"
+        ActivityLevel.MODERATE -> "Moderada"
+        ActivityLevel.HIGH -> "Intensa"
+    }
+
+    AppCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ActivityIcon(iconColor = AppSecondary) {
+                Icon(Icons.Default.DirectionsRun, contentDescription = null, tint = AppSecondary)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Treino concluído", style = MaterialTheme.typography.titleMedium, color = AppOnSurface)
+                Text(date, style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.7f))
+                Spacer(Modifier.height(6.dp))
+                Text("${minutes}m ${seconds}s  •  ${session.steps} passos  •  $intensity", style = MaterialTheme.typography.bodyMedium, color = AppSecondary)
+            }
+            Icon(Icons.Default.Timer, contentDescription = null, tint = AppOnSurface.copy(alpha = 0.55f))
         }
     }
 }

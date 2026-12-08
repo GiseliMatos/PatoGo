@@ -3,6 +3,7 @@ package br.edu.utfpr.patogo.data.repository
 import br.edu.utfpr.patogo.data.local.ActivityLocalDataSource
 import br.edu.utfpr.patogo.data.model.ActivitySession
 import br.edu.utfpr.patogo.data.service.ActivityService
+import kotlinx.coroutines.flow.StateFlow
 
 class ActivityRepositoryImpl(
     private val localDataSource: ActivityLocalDataSource,
@@ -15,4 +16,6 @@ class ActivityRepositoryImpl(
     }
 
     override fun getLastSession(): ActivitySession? = localDataSource.getLastSession()
+
+    override fun observeSessions(): StateFlow<List<ActivitySession>> = localDataSource.sessions
 }

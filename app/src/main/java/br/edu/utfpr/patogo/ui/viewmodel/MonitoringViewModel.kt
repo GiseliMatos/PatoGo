@@ -9,7 +9,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.PatoGoApplication
 import br.edu.utfpr.patogo.data.model.UplinkStatus
+import br.edu.utfpr.patogo.data.model.ActivityLevel
+import br.edu.utfpr.patogo.data.model.ActivitySession
 import br.edu.utfpr.patogo.data.model.User
+import br.edu.utfpr.patogo.data.repository.ActivityRepository
 import br.edu.utfpr.patogo.data.sensor.ActivitySensorManager
 import br.edu.utfpr.patogo.data.sensor.SensorReading
 import br.edu.utfpr.patogo.data.sync.TelemetrySyncManager
@@ -32,6 +35,7 @@ data class MonitoringUiState(
 class MonitoringViewModel(
     private val sensorManager: ActivitySensorManager,
     private val syncManager: TelemetrySyncManager,
+    private val activityRepository: ActivityRepository,
     private val currentUser: () -> User
 ) : ViewModel() {
 
@@ -110,9 +114,28 @@ class MonitoringViewModel(
 
     /** "Finalizar e salvar treino": envia o restante, zera a sessão e prepara uma nova. */
     fun finishSession() {
+        val finalIntensity = _uiState.value.currentIntensity
         if (_uiState.value.isRunning) stopSensors()
         val user = currentUser()
+        val finishedState = _uiState.value
         val finalScore = sessionScore
+
+        if (finishedState.elapsedTimeSeconds > 0L || finishedState.stepCount > 0) {
+            val activityLevel = when {
+                finalIntensity >= 65f -> ActivityLevel.HIGH
+                finalIntensity >= 30f -> ActivityLevel.MODERATE
+                else -> ActivityLevel.LOW
+            }
+            activityRepository.saveSession(
+                ActivitySession(
+                    userName = user.name,
+                    activityLevel = activityLevel,
+                    steps = finishedState.stepCount,
+                    timestamp = System.currentTimeMillis(),
+                    durationSeconds = finishedState.elapsedTimeSeconds
+                )
+            )
+        }
 
         accumulatedMillis = 0L
         startedAtMillis = 0L
@@ -133,6 +156,7 @@ class MonitoringViewModel(
                 MonitoringViewModel(
                     sensorManager = ActivitySensorManager(application),
                     syncManager = container.telemetrySyncManager,
+                    activityRepository = container.activityRepository,
                     currentUser = container::currentUser
                 )
             }

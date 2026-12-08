@@ -14,14 +14,14 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,10 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.MetricCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
+import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSecondary
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
@@ -69,13 +71,17 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
         val seconds = state.elapsedTimeSeconds % 60
         String.format("%02d:%02d:%02d", hours, minutes, seconds)
     }
+    val hasSession = state.stepCount > 0 || state.elapsedTimeSeconds > 0
 
-    Column(
+    Box(modifier = Modifier.fillMaxSize()) {
+      Column(
         modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp)
+            .padding(bottom = if (hasSession) 144.dp else 84.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+      ) {
         AppCard(color = AppSurfaceHigh) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -110,13 +116,28 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
             val cell = Modifier.weight(1f).fillMaxHeight()
 
             Box(cell, propagateMinConstraints = true) {
-                MetricCard(value = formattedTime, label = "tempo")
+                MetricCard(
+                    value = formattedTime,
+                    label = "tempo",
+                    valueStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 17.sp),
+                    contentPadding = 8.dp
+                )
             }
             Box(cell, propagateMinConstraints = true) {
-                MetricCard(value = "${state.stepCount}", label = "passos")
+                MetricCard(
+                    value = "${state.stepCount}",
+                    label = "passos",
+                    valueStyle = MaterialTheme.typography.titleMedium,
+                    contentPadding = 8.dp
+                )
             }
             Box(cell, propagateMinConstraints = true) {
-                MetricCard(value = if (state.currentIntensity > 60f) "Alta" else "Normal", label = "frequência")
+                MetricCard(
+                    value = if (state.currentIntensity > 60f) "Alta" else "Normal",
+                    label = "frequência",
+                    valueStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                    contentPadding = 8.dp
+                )
             }
         }
 
@@ -145,8 +166,22 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
 
         TelemetryUplinkCard(status = uplinkStatus, pendingPackets = pendingPackets)
 
+      }
+
+      Column(
+          modifier = Modifier
+              .align(Alignment.BottomCenter)
+              .fillMaxWidth()
+              .background(AppBackground)
+              .padding(horizontal = 18.dp, vertical = 10.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
         PrimaryActionButton(
-            text = if (state.isRunning) "Pausar sessão" else "Iniciar sessão",
+            text = when {
+                state.isRunning -> "Pausar sessão"
+                state.elapsedTimeSeconds > 0L || state.stepCount > 0 -> "Retomar sessão"
+                else -> "Iniciar sessão"
+            },
             onClick = {
                 val needsPermission = !state.isRunning &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -157,18 +192,14 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
                 else viewModel.toggleSession()
             }
         )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Icon(if (state.isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = AppPrimary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(if (state.isRunning) "Monitoramento em andamento" else "Pronto para começar", color = AppOnSurface.copy(alpha = 0.75f))
-            if (state.stepCount > 0 || state.elapsedTimeSeconds > 0) {
-                OutlinedButton(
-                    onClick = { viewModel.finishSession() },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Finalizar e salvar treino")
-                }
+        if (!state.isRunning && hasSession) {
+            OutlinedButton(
+                onClick = { viewModel.finishSession() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Finalizar e salvar treino")
             }
         }
+      }
     }
 }

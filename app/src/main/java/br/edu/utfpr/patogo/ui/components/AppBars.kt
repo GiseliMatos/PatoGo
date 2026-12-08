@@ -28,6 +28,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,8 @@ import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 fun AppTopBar(
     title: String,
     section: String,
+    profilePhotoUrl: String? = null,
+    showProfileAction: Boolean = true,
     onProfileClick: () -> Unit = {}
 ) {
     Row(
@@ -104,7 +108,7 @@ fun AppTopBar(
             }
         }
 
-        IconButton(onClick = onProfileClick) {
+        if (showProfileAction) IconButton(onClick = onProfileClick) {
             Box(
                 modifier = Modifier
                     .size(38.dp)
@@ -112,11 +116,20 @@ fun AppTopBar(
                     .background(AppSurfaceHigh),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Perfil",
-                    tint = AppOnSurface
-                )
+                if (!profilePhotoUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = profilePhotoUrl,
+                        contentDescription = "Foto do perfil",
+                        modifier = Modifier.size(38.dp).clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = "Perfil",
+                        tint = AppOnSurface
+                    )
+                }
             }
         }
     }

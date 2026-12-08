@@ -58,22 +58,19 @@ private fun Query.observeSnapshots(): Flow<QuerySnapshot> = callbackFlow {
 }
 
 private fun DocumentSnapshot.toPacket(): TelemetryPayload? {
-    return TelemetryPayload(
-        userId = getString("userId") ?: return null,
-        userName = getString("userName") ?: return null,
-        timestamp = getLong("timestamp") ?: return null,
-        activityScore = getLong("activityScore")?.toInt() ?: return null
-    )
+    val userId = getString("userId") ?: return null
+    val userName = getString("userName") ?: return null
+    val timestamp = getLong("timestamp") ?: return null
+    val activityScore = getLong("activityScore")?.toInt() ?: return null
+    return TelemetryPayload(userId, userName, timestamp, activityScore)
 }
 
 private fun DocumentSnapshot.toGroup(): Group? {
-    return Group(
-        id = id,
-        name = getString("name") ?: return null,
-        code = getString("code") ?: return null,
-        ownerId = getString("ownerId") ?: return null,
-        memberIds = (get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-    )
+    val name = getString("name") ?: return null
+    val code = getString("code") ?: return null
+    val ownerId = getString("ownerId") ?: return null
+    val memberIds = (get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+    return Group(id, name, code, ownerId, memberIds)
 }
 
 /** Envia cada pacote como um documento da coleção "telemetry". */
