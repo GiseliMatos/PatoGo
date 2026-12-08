@@ -4,6 +4,11 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import br.edu.utfpr.patogo.data.model.User
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -12,6 +17,28 @@ import com.google.android.gms.tasks.Task
 class FirestoreUserProfileRepository : UserProfileRepository {
     private val firestore: FirebaseFirestore?
         get() = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+
+    override fun observeNames(userIds: List<String>): Flow<Map<String, String>> {
+        val ids = userIds.distinct()
+        if (ids.isEmpty()) return flowOf(emptyMap())
+        return combine(ids.map { id -> observeName(id) }) { names ->
+            names.filterNotNull().toMap()
+        }
+    }
+
+    private fun observeName(userId: String): Flow<Pair<String, String>?> = callbackFlow {
+        val database = firestore ?: error("Firebase não configurado.")
+        val registration = database.collection("users").document(userId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                } else {
+                    val name = snapshot?.getString("name")?.takeIf { it.isNotBlank() }
+                    trySend(name?.let { userId to it })
+                }
+            }
+        awaitClose { registration.remove() }
+    }
 
     override suspend fun save(user: User): Result<Unit> = runCatching {
         val database = firestore

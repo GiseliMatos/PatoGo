@@ -1,6 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
-import android.app.Activity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,17 +22,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.ui.components.AppBottomBar
 import br.edu.utfpr.patogo.ui.components.AppTopBar
 import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.viewmodel.AuthViewModel
+import br.edu.utfpr.patogo.ui.viewmodel.HomeViewModel
 import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
 import br.edu.utfpr.patogo.PatoGoApplication
 
 @Composable
 fun AppNavigation() {
-    val activity = LocalContext.current as Activity
+    val activity = LocalActivity.current ?: return
     val application = LocalContext.current.applicationContext as PatoGoApplication
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory)
     val authState by authViewModel.uiState.collectAsState()
@@ -59,6 +66,15 @@ fun AppNavigation() {
             errorMessage = authState.errorMessage
         )
         return
+    }
+
+    val sessionViewModelOwner = remember(user.id) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(sessionViewModelOwner) {
+        onDispose { sessionViewModelOwner.viewModelStore.clear() }
     }
 
     Scaffold(
@@ -97,38 +113,54 @@ fun AppNavigation() {
                 targetState = currentDestination,
                 transitionSpec = {
                     (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
-                        (slideOutHorizontally { -it / 5 } + fadeOut())
+                            (slideOutHorizontally { -it / 5 } + fadeOut())
                 },
                 label = "screen_transition"
             ) { destination ->
-              when (destination) {
-                AppDestination.HOME -> HomeScreen(
-                    user = user,
-                    sessions = sessions,
-                    onStartMonitoring = { navigateTo(AppDestination.MONITORING) }
-                )
+                when (destination) {
+                    AppDestination.HOME -> {
+                        val homeViewModel: HomeViewModel = viewModel(
+                            viewModelStoreOwner = sessionViewModelOwner,
+                            key = "home-${user.id}",
+                            factory = viewModelFactory {
+                                initializer {
+                                    HomeViewModel(application.appContainer.rankingRepository, user.id)
+                                }
+                            }
+                        )
+                        HomeScreen(
+                            user = user,
+                            sessions = sessions,
+                            viewModel = homeViewModel,
+                            onStartMonitoring = { navigateTo(AppDestination.MONITORING) }
+                        )
+                    }
 
-                AppDestination.MONITORING -> {
-                    val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
-                    MonitoringScreen(viewModel = monitoringViewModel)
+                    AppDestination.MONITORING -> {
+                        val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
+                        MonitoringScreen(viewModel = monitoringViewModel)
+                    }
+
+                    AppDestination.RANKING -> RankingScreen(
+                        currentUser = user,
+                        viewModelStoreOwner = sessionViewModelOwner,
+                        onAccelerate = { navigateTo(AppDestination.MONITORING) }
+                    )
+
+                    AppDestination.GROUPS -> GroupsScreen(
+                        currentUser = user,
+                        viewModelStoreOwner = sessionViewModelOwner,
+                        rootNavigationRequest = topLevelNavigationRequest
+                    )
+                    AppDestination.PROFILE -> ProfileScreen(
+                        user = user,
+                        sessions = sessions,
+                        onBack = { navigateTo(AppDestination.HOME) },
+                        onSignOut = { authViewModel.signOut() },
+                        onStartTraining = { navigateTo(AppDestination.MONITORING) }
+                    )
+                    AppDestination.LOGIN -> Unit
                 }
-
-                AppDestination.RANKING -> RankingScreen(
-                    onAccelerate = { navigateTo(AppDestination.MONITORING) }
-                )
-
-                AppDestination.GROUPS -> GroupsScreen(
-                    rootNavigationRequest = topLevelNavigationRequest
-                )
-                AppDestination.PROFILE -> ProfileScreen(
-                    user = user,
-                    sessions = sessions,
-                    onBack = { navigateTo(AppDestination.HOME) },
-                    onSignOut = { authViewModel.signOut() },
-                    onStartTraining = { navigateTo(AppDestination.MONITORING) }
-                )
-                AppDestination.LOGIN -> Unit
-              }
             }
         }
     }

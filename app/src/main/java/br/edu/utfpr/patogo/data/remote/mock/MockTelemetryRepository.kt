@@ -14,7 +14,6 @@ class MockTelemetryRepository(
     private val latencyMs: Long = 400
 ) : TelemetryRepository {
 
-    /** Ligue para simular falta de conexão (demo e testes). */
     @Volatile
     var simulateOffline = false
 

@@ -20,6 +20,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -180,4 +181,60 @@ class FirestoreGroupRepository(
         doc.reference.get().awaitFirestore().toGroup()
             ?: throw IllegalStateException("Não foi possível ler o grupo")
     }
+
+    private suspend fun changeGroup(
+        groupId: String,
+        change: (Group) -> Group?
+    ): Result<Unit> {
+        return try {
+            val ref = db.collection(GROUPS).document(groupId)
+            db.runTransaction { transaction ->
+                val group = transaction.get(ref).toGroup()
+                    ?: throw IllegalStateException("Grupo indisponível")
+                val updated = change(group)
+                if (updated == null) {
+                    transaction.delete(ref)
+                } else if (updated.name != group.name) {
+                    transaction.update(ref, "name", updated.name)
+                } else if (updated.memberIds != group.memberIds) {
+                    transaction.update(ref, "memberIds", updated.memberIds)
+                }
+                true
+            }.awaitFirestore()
+            Result.success(Unit)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    override suspend fun renameGroup(groupId: String, name: String, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId == actor.id) { "Somente o administrador pode editar o grupo" }
+            val cleanName = name.trim()
+            require(cleanName.isNotEmpty()) { "Informe o nome do grupo" }
+            group.copy(name = cleanName)
+        }
+
+    override suspend fun deleteGroup(groupId: String, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId == actor.id) { "Somente o administrador pode excluir o grupo" }
+            null
+        }
+
+    override suspend fun leaveGroup(groupId: String, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId != actor.id) { "O administrador não pode sair do grupo" }
+            require(actor.id in group.memberIds) { "Você não participa deste grupo" }
+            group.copy(memberIds = group.memberIds - actor.id)
+        }
+
+    override suspend fun removeMember(groupId: String, memberId: String, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId == actor.id) { "Somente o administrador pode remover integrantes" }
+            require(memberId != group.ownerId) { "O administrador não pode ser removido" }
+            require(memberId in group.memberIds) { "O integrante não participa mais do grupo" }
+            group.copy(memberIds = group.memberIds - memberId)
+        }
 }

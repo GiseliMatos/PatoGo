@@ -49,4 +49,38 @@ class MockGroupRepository(
         backend.replaceGroup(updated)
         return Result.success(updated)
     }
+
+    private suspend fun changeGroup(groupId: String, change: (Group) -> Group?): Result<Unit> {
+        delay(latencyMs)
+        return runCatching { backend.changeGroup(groupId, change) }
+    }
+
+    override suspend fun renameGroup(groupId: String, name: String, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId == actor.id) { "Somente o administrador pode editar o grupo" }
+            val cleanName = name.trim()
+            require(cleanName.isNotEmpty()) { "Informe o nome do grupo" }
+            group.copy(name = cleanName)
+        }
+
+    override suspend fun deleteGroup(groupId: String, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId == actor.id) { "Somente o administrador pode excluir o grupo" }
+            null
+        }
+
+    override suspend fun leaveGroup(groupId: String, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId != actor.id) { "O administrador não pode sair do grupo" }
+            require(actor.id in group.memberIds) { "Você não participa deste grupo" }
+            group.copy(memberIds = group.memberIds - actor.id)
+        }
+
+    override suspend fun removeMember(groupId: String, memberId: String, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId == actor.id) { "Somente o administrador pode remover integrantes" }
+            require(memberId != group.ownerId) { "O administrador não pode ser removido" }
+            require(memberId in group.memberIds) { "O integrante não participa mais do grupo" }
+            group.copy(memberIds = group.memberIds - memberId)
+        }
 }

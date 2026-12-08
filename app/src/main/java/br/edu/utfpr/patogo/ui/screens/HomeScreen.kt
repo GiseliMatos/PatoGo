@@ -17,14 +17,15 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import br.edu.utfpr.patogo.ui.components.AppCard
@@ -38,8 +39,10 @@ import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSecondary
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
-import br.edu.utfpr.patogo.ui.theme.AppSurfaceHighest
 import br.edu.utfpr.patogo.ui.theme.MetricMedium
+import br.edu.utfpr.patogo.ui.viewmodel.HomeViewModel
+import java.text.NumberFormat
+import java.util.Locale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -48,8 +51,10 @@ import java.time.format.DateTimeFormatter
 fun HomeScreen(
     user: User,
     sessions: List<ActivitySession>,
+    viewModel: HomeViewModel,
     onStartMonitoring: () -> Unit
 ) {
+    val state by viewModel.uiState.collectAsState()
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
@@ -85,34 +90,33 @@ fun HomeScreen(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            Text("Meta coletiva", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.72f))
+            Text("Pontuação coletiva de hoje", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.72f))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("1.428.910", style = MetricMedium, color = AppOnSurface)
+                Text(state.communityScore?.let { formatHomeNumber(it) } ?: "—", style = MetricMedium, color = AppOnSurface)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("PTS", style = MaterialTheme.typography.labelMedium, color = AppPrimary, modifier = Modifier.padding(bottom = 5.dp))
             }
-            Text("pontos acumulados pela comunidade", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.72f))
-            Spacer(modifier = Modifier.height(14.dp))
-            LinearProgressIndicator(
-                progress = 0.68f,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-                color = AppPrimary,
-                trackColor = AppSurfaceHighest
-            )
-            Spacer(modifier = Modifier.height(7.dp))
-            Text("68% da meta alcançada", style = MaterialTheme.typography.labelMedium, color = AppOnSurface.copy(alpha = 0.72f))
+            Text("pontos acumulados pela comunidade hoje", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.72f))
+            if (state.isLoading) {
+                Text("Carregando pontuação...", style = MaterialTheme.typography.labelMedium, color = AppOnSurface.copy(alpha = 0.72f))
+            }
+            if (state.errorMessage != null) {
+                Text(state.errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = viewModel::refresh) {
+                    Text("Tentar novamente", color = AppPrimary)
+                }
+            }
             Spacer(modifier = Modifier.height(16.dp))
             PrimaryActionButton(text = "Iniciar monitoramento", onClick = onStartMonitoring)
         }
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            MetricCard(value = "0", label = "minutos hoje", modifier = Modifier.weight(1f))
+            MetricCard(value = "—", label = "minutos hoje", modifier = Modifier.weight(1f))
             Spacer(modifier = Modifier.width(10.dp))
-            MetricCard(value = "0", label = "passos", modifier = Modifier.weight(1f))
+            MetricCard(value = state.steps?.let { formatHomeNumber(it.toLong()) } ?: "—", label = "passos hoje", modifier = Modifier.weight(1f))
         }
+
+        Text("Os minutos de atividade ainda não estão disponíveis no servidor.", style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.65f))
 
         SectionHeader(title = "Minha atividade", action = "Hoje")
         if (sessions.isEmpty()) {
@@ -146,8 +150,17 @@ fun HomeScreen(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    Text("Posição individual", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.7f))
-                    Text("Ainda não classificado", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+                    Text("Posição individual hoje", style = MaterialTheme.typography.bodyMedium, color = AppOnSurface.copy(alpha = 0.7f))
+                    Text(
+                        text = when {
+                            state.isLoading -> "Carregando..."
+                            state.errorMessage != null -> "Indisponível"
+                            state.position != null -> "${state.position}º lugar"
+                            else -> "Ainda não classificado"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        color = AppOnSurface
+                    )
                 }
             }
         }
@@ -199,3 +212,6 @@ private fun ActivityIcon(
         content()
     }
 }
+
+private fun formatHomeNumber(value: Long): String =
+    NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)

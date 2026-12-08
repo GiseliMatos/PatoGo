@@ -101,6 +101,57 @@ class GroupsViewModel(
         }
     }
 
+    fun renameGroup(groupId: String, name: String) {
+        submitChange("Nome do grupo atualizado", "Não foi possível editar o grupo") {
+            repository.renameGroup(groupId, name, currentUser)
+        }
+    }
+
+    fun deleteGroup(groupId: String) {
+        submitChange("Grupo excluído", "Não foi possível excluir o grupo") {
+            repository.deleteGroup(groupId, currentUser)
+        }
+    }
+
+    fun leaveGroup(groupId: String) {
+        submitChange("Você saiu do grupo", "Não foi possível sair do grupo") {
+            repository.leaveGroup(groupId, currentUser)
+        }
+    }
+
+    fun removeMember(groupId: String, memberId: String) {
+        submitChange("Integrante removido", "Não foi possível remover o integrante") {
+            repository.removeMember(groupId, memberId, currentUser)
+        }
+    }
+
+    private fun submitChange(
+        successMessage: String,
+        failureMessage: String,
+        operation: suspend () -> Result<Unit>
+    ) {
+        if (_uiState.value.isSubmitting) return
+        _uiState.update { it.copy(isSubmitting = true, notice = null, noticeIsError = false) }
+        viewModelScope.launch {
+            operation()
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            noticeIsError = false,
+                            notice = successMessage,
+                            successCount = it.successCount + 1
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isSubmitting = false, noticeIsError = true, notice = error.message ?: failureMessage)
+                    }
+                }
+        }
+    }
+
     fun clearNotice() {
         _uiState.update { it.copy(notice = null, noticeIsError = false) }
     }

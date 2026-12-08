@@ -3,6 +3,8 @@ package br.edu.utfpr.patogo.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,11 +19,13 @@ import br.edu.utfpr.patogo.data.model.RankingEntry
 import br.edu.utfpr.patogo.data.model.RankingFilter
 import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.data.repository.RankingRepository
+import br.edu.utfpr.patogo.data.repository.UserProfileRepository
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSurface
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 internal fun GroupDetailsScreen(
@@ -29,23 +33,78 @@ internal fun GroupDetailsScreen(
     position: Int,
     currentUser: User,
     rankingRepository: RankingRepository,
+    userProfileRepository: UserProfileRepository,
     onBack: () -> Unit,
-    onNotice: (String) -> Unit
+    onNotice: (String) -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onLeave: () -> Unit,
+    onRemove: (String, String) -> Unit,
+    actionsEnabled: Boolean
 ) {
     val group = summary.group
     val isMember = currentUser.id in group.memberIds
+    val isOwner = isMember && group.ownerId == currentUser.id
+    var groupMenuExpanded by remember(group.id, currentUser.id, isMember, isOwner) { mutableStateOf(false) }
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var rankingError by remember(group.id) { mutableStateOf(false) }
-    val rankingFlow = remember(rankingRepository, currentUser.id, group.id) {
-        rankingRepository.observeRanking(RankingFilter.GENERAL, currentUser.id)
-            .catch { rankingError = true }
+    var rankingError by remember(group.id, currentUser.id, isMember) { mutableStateOf(false) }
+    val rankingFlow = remember(rankingRepository, currentUser.id, group.id, isMember) {
+        if (isMember) {
+            rankingRepository.observeRanking(RankingFilter.GENERAL, currentUser.id)
+                .catch { rankingError = true }
+        } else {
+            flowOf(emptyList())
+        }
     }
-    val ranking by rankingFlow.collectAsState(initial = null as List<RankingEntry>?)
+    val ranking = key(rankingFlow) {
+        rankingFlow.collectAsState(initial = null as List<RankingEntry>?).value
+    }
+    val profileIds = group.memberIds.filter { it != currentUser.id }.distinct().sorted()
+    var profileError by remember(group.id, currentUser.id, isMember, profileIds) { mutableStateOf(false) }
+    val profilesFlow = remember(userProfileRepository, currentUser.id, group.id, isMember, profileIds) {
+        if (isMember) {
+            userProfileRepository.observeNames(profileIds)
+                .catch { profileError = true }
+        } else {
+            flowOf(emptyMap())
+        }
+    }
+    val profiles = key(profilesFlow) {
+        profilesFlow.collectAsState(initial = null as Map<String, String>?).value
+    }
     val scores = ranking.orEmpty().associateBy { it.userId }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        GroupPageHeader("Detalhes do grupo", onBack)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                GroupPageHeader("Detalhes do grupo", onBack)
+            }
+            if (isMember) {
+                Box {
+                    IconButton(onClick = { groupMenuExpanded = true }, enabled = actionsEnabled) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Opções do grupo", tint = AppOnSurface)
+                    }
+                    DropdownMenu(expanded = groupMenuExpanded, onDismissRequest = { groupMenuExpanded = false }) {
+                        if (isOwner) {
+                            DropdownMenuItem(text = { Text("Editar nome do grupo") }, onClick = {
+                                groupMenuExpanded = false
+                                onRename()
+                            })
+                            DropdownMenuItem(text = { Text("Excluir grupo", color = MaterialTheme.colorScheme.error) }, onClick = {
+                                groupMenuExpanded = false
+                                onDelete()
+                            })
+                        } else {
+                            DropdownMenuItem(text = { Text("Sair do grupo", color = MaterialTheme.colorScheme.error) }, onClick = {
+                                groupMenuExpanded = false
+                                onLeave()
+                            })
+                        }
+                    }
+                }
+            }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 72.dp)) {
             item {
                 Text(group.name, style = MaterialTheme.typography.headlineMedium, color = AppOnSurface)
@@ -86,10 +145,18 @@ internal fun GroupDetailsScreen(
                     item { CircularProgressIndicator(color = AppPrimary) }
                 } else {
                     val members = group.memberIds.sortedByDescending { scores[it]?.totalScore ?: 0 }
-                    items(members.size) { index ->
+                    items(members.size, key = { members[it] }) { index ->
                         val id = members[index]
                         val entry = scores[id]
-                        val name = if (id == currentUser.id) "${currentUser.name} (você)" else entry?.userName ?: "Nome indisponível"
+                        val name = if (id == currentUser.id) {
+                            "${currentUser.name} (você)"
+                        } else {
+                            profiles?.get(id) ?: entry?.userName ?: if (profiles == null && !profileError) {
+                                "Carregando nome..."
+                            } else {
+                                "Nome indisponível"
+                            }
+                        }
                         AppCard(color = AppSurface) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -97,11 +164,25 @@ internal fun GroupDetailsScreen(
                                     Text(if (id == group.ownerId) "Administrador" else "Integrante", style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.7f))
                                 }
                                 Text("${pointsText(entry?.totalScore ?: 0)} pts", color = AppPrimary)
+                                if (isOwner && id != group.ownerId) {
+                                    var memberMenuExpanded by remember(group.id, id) { mutableStateOf(false) }
+                                    Box {
+                                        IconButton(onClick = { memberMenuExpanded = true }, enabled = actionsEnabled) {
+                                            Icon(Icons.Default.MoreVert, contentDescription = "Opções de $name", tint = AppOnSurface)
+                                        }
+                                        DropdownMenu(expanded = memberMenuExpanded, onDismissRequest = { memberMenuExpanded = false }) {
+                                            DropdownMenuItem(text = { Text("Remover integrante", color = MaterialTheme.colorScheme.error) }, onClick = {
+                                                memberMenuExpanded = false
+                                                onRemove(id, name)
+                                            })
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                    if (members.any { it != currentUser.id && it !in scores }) {
-                        item { Text("O ranking ainda não fornece nomes de integrantes sem registros de atividade.", style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.72f)) }
+                    if (profileError) {
+                        item { Text("Não foi possível consultar os perfis dos integrantes.", style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.72f)) }
                     }
                 }
             } else {
