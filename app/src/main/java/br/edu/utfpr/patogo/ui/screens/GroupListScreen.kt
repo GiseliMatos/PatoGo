@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,8 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
+import br.edu.utfpr.patogo.data.model.Group
 import br.edu.utfpr.patogo.data.model.GroupSummary
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 
 @Composable
 internal fun GroupPageHeader(title: String, onBack: () -> Unit) {
@@ -20,6 +24,35 @@ internal fun GroupPageHeader(title: String, onBack: () -> Unit) {
             Icon(Icons.Default.ArrowBack, contentDescription = "Voltar", tint = AppOnSurface)
         }
         Text(title, color = AppOnSurface, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Preview(name = "Lista de grupos", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun GroupListScreenPreview() {
+    val groups = listOf(
+        GroupSummary(
+            group = Group("preview-1", "PatoGo Runners", "RUN123", "preview-user", listOf("preview-user", "user-2")),
+            memberCount = 2,
+            averageScore = 8920,
+            totalScore = 17840
+        ),
+        GroupSummary(
+            group = Group("preview-2", "Equipe Movimento", "MOV456", "user-3", listOf("user-3")),
+            memberCount = 1,
+            averageScore = 6410,
+            totalScore = 6410
+        )
+    )
+    PatoGoTheme {
+        GroupListScreen(
+            title = "Meus grupos",
+            groups = groups,
+            allGroups = groups,
+            currentUserId = "preview-user",
+            onBack = {},
+            onOpen = {}
+        )
     }
 }
 

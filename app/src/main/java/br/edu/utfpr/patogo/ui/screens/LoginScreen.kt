@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,13 +23,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
-import br.edu.utfpr.patogo.ui.theme.AppPrimary
+import br.edu.utfpr.patogo.ui.theme.AppAccent
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
-import br.edu.utfpr.patogo.ui.theme.AppSecondary
+import br.edu.utfpr.patogo.ui.theme.AppSecondaryUi
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 
 @Composable
 fun LoginScreen(
@@ -63,7 +66,7 @@ fun LoginScreen(
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = AppPrimary,
+                            tint = AppAccent,
                             modifier = Modifier.padding(24.dp)
                         )
                     }
@@ -93,7 +96,7 @@ fun LoginScreen(
                         Text(
                             text = errorMessage,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = AppSecondary,
+                            color = AppSecondaryUi,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -111,7 +114,7 @@ fun LoginScreen(
                     Text(
                         text = "SENSORES BIOMÉTRICOS",
                         style = MaterialTheme.typography.labelLarge,
-                        color = AppSecondary,
+                        color = AppSecondaryUi,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -124,5 +127,13 @@ fun LoginScreen(
                 }
             }
         }
+    }
+}
+
+@Preview(name = "Login", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun LoginScreenPreview() {
+    PatoGoTheme {
+        LoginScreen(onGoogleLogin = {})
     }
 }

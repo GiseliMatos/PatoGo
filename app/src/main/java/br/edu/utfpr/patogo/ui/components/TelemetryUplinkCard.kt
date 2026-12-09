@@ -1,10 +1,14 @@
 package br.edu.utfpr.patogo.ui.components
 
+import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
@@ -17,12 +21,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import br.edu.utfpr.patogo.data.model.UplinkStatus
+import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.theme.AppError
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
-import br.edu.utfpr.patogo.ui.theme.AppSecondary
+import br.edu.utfpr.patogo.ui.theme.AppSecondaryUi
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
-import br.edu.utfpr.patogo.ui.theme.AppTertiary
+import br.edu.utfpr.patogo.ui.theme.AppTertiaryUi
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -39,8 +46,8 @@ fun TelemetryUplinkCard(
     val badge: String
     val color = when (status) {
         UplinkStatus.Idle -> AppOnSurface.copy(alpha = 0.7f)
-        UplinkStatus.Sending -> AppSecondary
-        is UplinkStatus.Success -> AppTertiary
+        UplinkStatus.Sending -> AppSecondaryUi
+        is UplinkStatus.Success -> AppTertiaryUi
         is UplinkStatus.Failure -> AppError
     }
     val icon = when (status) {
@@ -80,6 +87,23 @@ fun TelemetryUplinkCard(
                 "$pendingPackets pacote(s) na fila para reenvio",
                 style = MaterialTheme.typography.labelMedium,
                 color = AppOnSurface.copy(alpha = 0.7f)
+            )
+        }
+    }
+}
+
+@Preview(name = "Telemetria remota", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun TelemetryUplinkCardPreview() {
+    PatoGoTheme {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(AppBackground).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            TelemetryUplinkCard(status = UplinkStatus.Idle, pendingPackets = 2)
+            TelemetryUplinkCard(
+                status = UplinkStatus.Success(httpCode = 200, timestamp = System.currentTimeMillis()),
+                pendingPackets = 0
             )
         }
     }

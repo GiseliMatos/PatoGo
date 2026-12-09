@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.content.res.Configuration
 import android.content.Intent
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
@@ -20,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import br.edu.utfpr.patogo.data.model.GroupSummary
 import br.edu.utfpr.patogo.data.model.RankingEntry
 import br.edu.utfpr.patogo.data.model.RankingFilter
@@ -30,9 +32,10 @@ import br.edu.utfpr.patogo.data.repository.UserProfileRepository
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.UserAvatar
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
-import br.edu.utfpr.patogo.ui.theme.AppPrimary
+import br.edu.utfpr.patogo.ui.theme.AppAccent
 import br.edu.utfpr.patogo.ui.theme.AppSurface
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDate
@@ -146,10 +149,10 @@ internal fun GroupDetailsScreen(
                 ) {
                     AppCard(color = AppSurfaceHigh) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = AppPrimary)
+                            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = AppAccent)
                             Spacer(Modifier.width(10.dp))
                             Column {
-                                Text("Meta batida!", color = AppPrimary, style = MaterialTheme.typography.titleLarge)
+                                Text("Meta batida!", color = AppAccent, style = MaterialTheme.typography.titleLarge)
                                 Text("Parabéns! O grupo ${group.name} alcançou a meta de hoje.", color = AppOnSurface)
                             }
                         }
@@ -158,7 +161,7 @@ internal fun GroupDetailsScreen(
             }
             item {
                 Text(group.name, style = MaterialTheme.typography.headlineMedium, color = AppOnSurface)
-                Text("${position}º lugar na classificação geral", color = AppPrimary)
+                Text("${position}º lugar na classificação geral", color = AppAccent)
                 if (isMember) Text(if (group.ownerId == currentUser.id) "Administrador" else "Integrante", color = AppOnSurface)
             }
             item {
@@ -197,11 +200,11 @@ internal fun GroupDetailsScreen(
                     AppCard(color = AppSurface) {
                         Text("Código de convite", color = AppOnSurface)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(group.code, modifier = Modifier.weight(1f), color = AppPrimary, style = MaterialTheme.typography.headlineSmall)
+                            Text(group.code, modifier = Modifier.weight(1f), color = AppAccent, style = MaterialTheme.typography.headlineSmall)
                             TextButton(onClick = {
                                 clipboard.setText(AnnotatedString(group.code))
                                 onNotice("Código copiado!")
-                            }) { Text("Copiar", color = AppPrimary) }
+                            }) { Text("Copiar", color = AppAccent) }
                         }
                         OutlinedButton(onClick = {
                             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -209,14 +212,14 @@ internal fun GroupDetailsScreen(
                                 putExtra(Intent.EXTRA_TEXT, "Participe do grupo ${group.name} no PatoGo! Código: ${group.code}")
                             }
                             context.startActivity(Intent.createChooser(intent, "Compartilhar convite"))
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Compartilhar convite", color = AppPrimary) }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Compartilhar convite", color = AppAccent) }
                     }
                 }
                 item { Text("Participantes (${summary.memberCount})", style = MaterialTheme.typography.titleLarge, color = AppOnSurface) }
                 if (rankingError) {
                     item { Text("Não foi possível carregar a pontuação dos participantes.", color = AppOnSurface) }
                 } else if (ranking == null) {
-                    item { CircularProgressIndicator(color = AppPrimary) }
+                    item { CircularProgressIndicator(color = AppAccent) }
                 } else {
                     val members = group.memberIds.sortedByDescending { scores[it]?.totalScore ?: 0 }
                     items(members.size, key = { members[it] }) { index ->
@@ -234,13 +237,13 @@ internal fun GroupDetailsScreen(
                         val photoUrl = if (id == currentUser.id) currentUser.photoUrl else profiles?.get(id)?.photoUrl
                         AppCard(color = AppSurface) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                UserAvatar(name, photoUrl, AppPrimary, Modifier.size(44.dp))
+                                UserAvatar(name, photoUrl, AppAccent, Modifier.size(44.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(name, color = AppOnSurface, fontWeight = FontWeight.Medium)
                                     Text(if (id == group.ownerId) "Administrador" else "Integrante", style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.7f))
                                 }
-                                Text("${pointsText(entry?.totalScore ?: 0)} pts", color = AppPrimary)
+                                Text("${pointsText(entry?.totalScore ?: 0)} pts", color = AppAccent)
                                 if (isOwner && id != group.ownerId) {
                                     var memberMenuExpanded by remember(group.id, id) { mutableStateOf(false) }
                                     Box {
@@ -283,11 +286,11 @@ private fun GoalProgress(
         LinearProgressIndicator(
             progress = progress,
             modifier = Modifier.fillMaxWidth(),
-            color = AppPrimary,
+            color = AppAccent,
             trackColor = AppSurface
         )
         if (current >= target) {
-            Text("Meta batida", color = AppPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text("Meta batida", color = AppAccent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -300,7 +303,19 @@ private fun DetailMetric(label: String, value: String, modifier: Modifier) {
     Surface(modifier = modifier, color = AppSurface, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(14.dp)) {
             Text(label, color = AppOnSurface, style = MaterialTheme.typography.bodySmall)
-            Text(value, color = AppPrimary, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(value, color = AppAccent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Preview(name = "Progresso das metas do grupo", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun GroupGoalProgressPreview() {
+    PatoGoTheme {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            GoalProgress("Passos", 6200, 8000, "6.200", "8.000")
+            GoalProgress("Tempo monitorado", 1800, 1800, "30 min 0 s", "30 min")
+            DetailMetric("Integrantes", "28", Modifier)
         }
     }
 }

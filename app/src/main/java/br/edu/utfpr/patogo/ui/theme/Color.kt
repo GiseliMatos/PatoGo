@@ -14,7 +14,9 @@ internal data class PatoGoPalette(
     val onSurface: Color,
     val onSurfaceVariant: Color,
     val outline: Color,
-    val outlineVariant: Color
+    val outlineVariant: Color,
+    val accent: Color,
+    val accentOn: Color
 )
 
 internal val DarkPatoGoPalette = PatoGoPalette(
@@ -27,7 +29,9 @@ internal val DarkPatoGoPalette = PatoGoPalette(
     onSurface = Color(0xFFDAE2FD),
     onSurfaceVariant = Color(0xFFC4C9AC),
     outline = Color(0xFF8E9379),
-    outlineVariant = Color(0xFF444933)
+    outlineVariant = Color(0xFF444933),
+    accent = Color(0xFFC3F400),
+    accentOn = Color(0xFF283500)
 )
 
 internal val LightPatoGoPalette = PatoGoPalette(
@@ -35,12 +39,14 @@ internal val LightPatoGoPalette = PatoGoPalette(
     surfaceLowest = Color(0xFFFFFFFF),
     surfaceLow = Color(0xFFF1F3F8),
     surface = Color(0xFFE8EBF2),
-    surfaceHigh = Color(0xFFDCE1EB),
-    surfaceHighest = Color(0xFFD0D6E2),
+    surfaceHigh = Color(0xFFE9ECF3),
+    surfaceHighest = Color(0xFFDDE2EC),
     onSurface = Color(0xFF101828),
     onSurfaceVariant = Color(0xFF465164),
     outline = Color(0xFF606B7A),
-    outlineVariant = Color(0xFFBCC5D2)
+    outlineVariant = Color(0xFFBCC5D2),
+    accent = Color(0xFF38466A),
+    accentOn = Color.White
 )
 
 internal val LocalPatoGoPalette = staticCompositionLocalOf { DarkPatoGoPalette }
@@ -56,11 +62,21 @@ val AppOnSurface: Color @Composable get() = LocalPatoGoPalette.current.onSurface
 val AppOnSurfaceVariant: Color @Composable get() = LocalPatoGoPalette.current.onSurfaceVariant
 val AppOutline: Color @Composable get() = LocalPatoGoPalette.current.outline
 val AppOutlineVariant: Color @Composable get() = LocalPatoGoPalette.current.outlineVariant
+val AppAccent: Color @Composable get() = LocalPatoGoPalette.current.accent
+val AppAccentOn: Color @Composable get() = LocalPatoGoPalette.current.accentOn
+val AppSecondaryUi: Color @Composable get() = if (LocalPatoGoPalette.current === LightPatoGoPalette) Color(0xFF36556B) else AppSecondary
+val AppTertiaryUi: Color @Composable get() = if (LocalPatoGoPalette.current === LightPatoGoPalette) Color(0xFF087653) else AppTertiary
 
 val AppPrimary = Color(0xFFC3F400)
 val AppPrimaryDim = Color(0xFFABD600)
 val OnAppPrimary = Color(0xFF283500)
 val OnAppPrimaryContainer = Color(0xFF556D00)
+
+// Accent used in light mode, based on the deep indigo background of dark mode.
+val LightAppPrimary = Color(0xFF38466A)
+val LightOnAppPrimary = Color.White
+val LightAppPrimaryContainer = Color(0xFFE0E6F5)
+val LightOnAppPrimaryContainer = Color(0xFF1C2848)
 
 val AppSecondary = Color(0xFF4CD7F6)
 val AppSecondaryContainer = Color(0xFF03B5D3)

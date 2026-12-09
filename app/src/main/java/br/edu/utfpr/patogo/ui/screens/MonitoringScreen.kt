@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.content.res.Configuration
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -38,15 +39,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Preview
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.MetricCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppBackground
-import br.edu.utfpr.patogo.ui.theme.AppPrimary
-import br.edu.utfpr.patogo.ui.theme.AppSecondary
+import br.edu.utfpr.patogo.ui.theme.AppAccent
+import br.edu.utfpr.patogo.ui.theme.AppSecondaryUi
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
-import br.edu.utfpr.patogo.ui.theme.AppTertiary
+import br.edu.utfpr.patogo.ui.theme.AppTertiaryUi
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 import br.edu.utfpr.patogo.ui.theme.MetricLarge
 import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
 import androidx.compose.foundation.rememberScrollState
@@ -85,18 +88,18 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
         AppCard(color = AppSurfaceHigh) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Sensors, contentDescription = null, tint = AppPrimary)
+                    Icon(Icons.Default.Sensors, contentDescription = null, tint = AppAccent)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("SENSOR STREAM", style = MaterialTheme.typography.labelLarge, color = AppPrimary)
+                    Text("SENSOR STREAM", style = MaterialTheme.typography.labelLarge, color = AppAccent)
                 }
-                Text(if (state.isRunning) "ATIVO" else "PAUSADO", style = MaterialTheme.typography.labelLarge, color = if (state.isRunning) AppTertiary else AppOnSurface)
+                Text(if (state.isRunning) "ATIVO" else "PAUSADO", style = MaterialTheme.typography.labelLarge, color = if (state.isRunning) AppTertiaryUi else AppOnSurface)
             }
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
                     progress = { state.currentIntensity / 100f },
                     modifier = Modifier.size(190.dp),
-                    color = AppPrimary,
+                    color = AppAccent,
                     trackColor = AppSurfaceHigh,
                     strokeWidth = 16.dp
                 )
@@ -109,58 +112,22 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
             Text(if (state.currentIntensity > 50f) "Movimento intenso" else "Movimento moderado/baixo", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val cell = Modifier.weight(1f).fillMaxHeight()
-
-            Box(cell, propagateMinConstraints = true) {
-                MetricCard(
-                    value = formattedTime,
-                    label = "tempo",
-                    valueStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 17.sp),
-                    contentPadding = 8.dp
-                )
-            }
-            Box(cell, propagateMinConstraints = true) {
-                MetricCard(
-                    value = "${state.stepCount}",
-                    label = "passos",
-                    valueStyle = MaterialTheme.typography.titleMedium,
-                    contentPadding = 8.dp
-                )
-            }
-            Box(cell, propagateMinConstraints = true) {
-                MetricCard(
-                    value = if (state.currentIntensity > 60f) "Alta" else "Normal",
-                    label = "frequência",
-                    valueStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
-                    contentPadding = 8.dp
-                )
-            }
-        }
+        MonitoringMetricCards(
+            formattedTime = formattedTime,
+            steps = state.stepCount,
+            frequency = if (state.currentIntensity > 60f) "Alta" else "Normal"
+        )
 
         AppCard {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Sensors, contentDescription = null, tint = AppSecondary)
+                    Icon(Icons.Default.Sensors, contentDescription = null, tint = AppSecondaryUi)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Sensores físicos", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Acelerômetro triaxial", style = MaterialTheme.typography.labelLarge, color = AppOnSurface.copy(alpha = 0.75f))
-                Spacer(modifier = Modifier.height(6.dp))
-
                 val r = state.currentReading
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    listOf("Eixo X" to r.ax, "Eixo Y" to r.ay, "Eixo Z" to r.az).forEach { (axis, value) ->
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(axis, style = MaterialTheme.typography.bodyMedium, color = AppOnSurface)
-                            Text(String.format("%.2f", value), style = MaterialTheme.typography.bodyMedium, color = AppOnSurface, maxLines = 1)
-                        }
-                    }
-                }
+                SensorReadingsCard(r.ax, r.ay, r.az)
             }
         }
 
@@ -201,5 +168,72 @@ fun MonitoringScreen(viewModel: MonitoringViewModel) {
             }
         }
       }
+    }
+}
+
+@Composable
+private fun MonitoringMetricCards(formattedTime: String, steps: Int, frequency: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val cell = Modifier.weight(1f).fillMaxHeight()
+        Box(cell, propagateMinConstraints = true) {
+            MetricCard(
+                value = formattedTime,
+                label = "tempo",
+                valueStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 17.sp),
+                contentPadding = 8.dp
+            )
+        }
+        Box(cell, propagateMinConstraints = true) {
+            MetricCard(
+                value = "$steps",
+                label = "passos",
+                valueStyle = MaterialTheme.typography.titleMedium,
+                contentPadding = 8.dp
+            )
+        }
+        Box(cell, propagateMinConstraints = true) {
+            MetricCard(
+                value = frequency,
+                label = "frequência",
+                valueStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                contentPadding = 8.dp
+            )
+        }
+    }
+}
+
+@Composable
+private fun SensorReadingsCard(x: Float, y: Float, z: Float) {
+    Text("Acelerômetro triaxial", style = MaterialTheme.typography.labelLarge, color = AppOnSurface.copy(alpha = 0.75f))
+    Spacer(modifier = Modifier.height(6.dp))
+    Row(modifier = Modifier.fillMaxWidth()) {
+        listOf("Eixo X" to x, "Eixo Y" to y, "Eixo Z" to z).forEach { (axis, value) ->
+            Column(modifier = Modifier.weight(1f)) {
+                Text(axis, style = MaterialTheme.typography.bodyMedium, color = AppOnSurface)
+                Text(String.format("%.2f", value), style = MaterialTheme.typography.bodyMedium, color = AppOnSurface, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Preview(name = "Métricas do monitoramento", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MonitoringComponentsPreview() {
+    PatoGoTheme {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            MonitoringMetricCards("00:23:49", 3424, "Alta")
+            AppCard {
+                Column(Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Sensors, contentDescription = null, tint = AppSecondaryUi)
+                    SensorReadingsCard(0.18f, -9.83f, 1.21f)
+                }
+            }
+        }
     }
 }

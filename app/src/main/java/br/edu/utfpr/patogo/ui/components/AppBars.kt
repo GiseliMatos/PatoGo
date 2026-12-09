@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,12 +40,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Preview
 import br.edu.utfpr.patogo.ui.screens.AppDestination
 import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
-import br.edu.utfpr.patogo.ui.theme.AppPrimary
+import br.edu.utfpr.patogo.ui.theme.AppAccent
 import br.edu.utfpr.patogo.ui.theme.AppSurface
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 
 @Composable
 fun AppTopBar(
@@ -72,7 +75,7 @@ fun AppTopBar(
             Icon(
                 imageVector = Icons.Default.Bolt,
                 contentDescription = null,
-                tint = AppPrimary,
+                tint = AppAccent,
                 modifier = Modifier.size(23.dp)
             )
         }
@@ -89,7 +92,7 @@ fun AppTopBar(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = section.uppercase(),
-                    color = AppPrimary,
+                    color = AppAccent,
                     fontSize = 10.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                 )
@@ -99,7 +102,7 @@ fun AppTopBar(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(AppPrimary)
+                        .background(AppAccent)
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
@@ -159,8 +162,8 @@ fun AppBottomBar(
                 icon = { Icon(icon, contentDescription = label) },
                 label = { Text(label) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = AppPrimary,
-                    selectedTextColor = AppPrimary,
+                    selectedIconColor = AppAccent,
+                    selectedTextColor = AppAccent,
                     indicatorColor = AppSurfaceHigh,
                     unselectedIconColor = AppOnSurface.copy(alpha = 0.7f),
                     unselectedTextColor = AppOnSurface.copy(alpha = 0.7f)
@@ -193,13 +196,39 @@ fun AppNavigationRail(
                 label = { Text(label) },
                 alwaysShowLabel = true,
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = AppPrimary,
-                    selectedTextColor = AppPrimary,
+                    selectedIconColor = AppAccent,
+                    selectedTextColor = AppAccent,
                     indicatorColor = AppSurfaceHigh,
                     unselectedIconColor = AppOnSurface.copy(alpha = 0.7f),
                     unselectedTextColor = AppOnSurface.copy(alpha = 0.7f)
                 )
             )
         }
+    }
+}
+
+@Preview(name = "Cabeçalho", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AppTopBarPreview() {
+    PatoGoTheme {
+        Surface(color = AppBackground) {
+            AppTopBar(title = "PatoGo", section = "RANKING", showProfileAction = true)
+        }
+    }
+}
+
+@Preview(name = "Navegação inferior", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AppBottomBarPreview() {
+    PatoGoTheme {
+        AppBottomBar(selectedDestination = AppDestination.RANKING, onDestinationSelected = {})
+    }
+}
+
+@Preview(name = "Navegação lateral", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AppNavigationRailPreview() {
+    PatoGoTheme {
+        AppNavigationRail(selectedDestination = AppDestination.GROUPS, onDestinationSelected = {})
     }
 }

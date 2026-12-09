@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +26,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
+import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
-import br.edu.utfpr.patogo.ui.theme.AppPrimary
+import br.edu.utfpr.patogo.ui.theme.AppAccent
+import br.edu.utfpr.patogo.ui.theme.AppAccentOn
 import br.edu.utfpr.patogo.ui.theme.AppSurface
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 
@@ -61,8 +66,8 @@ fun PrimaryActionButton(
         enabled = enabled,
         shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = AppPrimary,
-            contentColor = Color(0xFF172000)
+            containerColor = AppAccent,
+            contentColor = AppAccentOn
         )
     ) {
         AnimatedContent(
@@ -120,7 +125,50 @@ fun SectionHeader(
     ) {
         Text(text = title, style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
         if (action != null) {
-            Text(text = action, style = MaterialTheme.typography.labelLarge, color = AppPrimary)
+            Text(text = action, style = MaterialTheme.typography.labelLarge, color = AppAccent)
+        }
+    }
+}
+
+@Preview(name = "AppCard", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AppCardPreview() {
+    PatoGoTheme {
+        Surface(color = AppBackground) {
+            AppCard(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("Resumo da atividade", color = AppOnSurface)
+                Text("Seus dados aparecem neste card.", color = AppOnSurface)
+            }
+        }
+    }
+}
+
+@Preview(name = "Ação principal", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun PrimaryActionButtonPreview() {
+    PatoGoTheme {
+        Surface(color = AppBackground, modifier = Modifier.padding(16.dp)) {
+            PrimaryActionButton(text = "Iniciar monitoramento", onClick = {})
+        }
+    }
+}
+
+@Preview(name = "Métrica", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MetricCardPreview() {
+    PatoGoTheme {
+        Surface(color = AppBackground, modifier = Modifier.padding(16.dp)) {
+            MetricCard(value = "1.250", label = "Passos", modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Preview(name = "Cabeçalho de seção", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SectionHeaderPreview() {
+    PatoGoTheme {
+        Surface(color = AppBackground, modifier = Modifier.padding(16.dp)) {
+            SectionHeader(title = "Minha atividade", action = "Ver tudo")
         }
     }
 }
