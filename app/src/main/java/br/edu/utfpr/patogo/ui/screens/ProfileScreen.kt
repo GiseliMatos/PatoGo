@@ -56,12 +56,8 @@ fun ProfileScreen(
     onStartTraining: () -> Unit
 ) {
     BackHandler(onBack = onBack)
-    val totalDurationMinutes = sessions.sumOf { it.durationSeconds } / 60
-    val activeTime = if (totalDurationMinutes < 60) {
-        "${totalDurationMinutes} min"
-    } else {
-        "${totalDurationMinutes / 60}h ${totalDurationMinutes % 60}m"
-    }
+    val totalDurationSeconds = sessions.sumOf { it.durationSeconds }
+    val activeTime = "${totalDurationSeconds / 60} min ${totalDurationSeconds % 60} s"
     val totalSteps = sessions.sumOf { it.steps }
 
     Column(

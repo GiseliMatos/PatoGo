@@ -29,7 +29,7 @@ import java.time.format.DateTimeFormatter
 
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
 
-/** Card "Telemetria Remota (HTTP 200 / Uplink)" para a tela de Monitoramento. */
+
 @Composable
 fun TelemetryUplinkCard(
     status: UplinkStatus,

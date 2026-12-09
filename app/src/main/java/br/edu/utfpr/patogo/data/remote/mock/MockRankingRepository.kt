@@ -17,8 +17,8 @@ class MockRankingRepository(private val backend: InMemoryBackend) : RankingRepos
                     val start = ScoreAggregator.startOfToday()
                     packets.filter { it.timestamp >= start }
                 }
-                RankingFilter.FRIENDS -> {
-                    val ids = ScoreAggregator.friendIds(groups, currentUserId)
+                RankingFilter.MY_GROUPS -> {
+                    val ids = ScoreAggregator.groupParticipantIds(groups, currentUserId)
                     packets.filter { it.userId in ids }
                 }
             }

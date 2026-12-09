@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -8,12 +9,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,24 +21,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.ui.components.AppBottomBar
+import br.edu.utfpr.patogo.ui.components.AppNavigationRail
 import br.edu.utfpr.patogo.ui.components.AppTopBar
 import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.viewmodel.AuthViewModel
-import br.edu.utfpr.patogo.ui.viewmodel.HomeViewModel
 import br.edu.utfpr.patogo.ui.viewmodel.MonitoringViewModel
+import br.edu.utfpr.patogo.ui.viewmodel.GroupsViewModel
 import br.edu.utfpr.patogo.PatoGoApplication
 
 @Composable
 fun AppNavigation() {
     val activity = LocalActivity.current ?: return
+    val activityViewModelStoreOwner = LocalViewModelStoreOwner.current ?: return
     val application = LocalContext.current.applicationContext as PatoGoApplication
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory)
     val authState by authViewModel.uiState.collectAsState()
     val sessions by application.appContainer.activityRepository.observeSessions().collectAsState()
@@ -51,10 +54,10 @@ fun AppNavigation() {
     }
 
     LaunchedEffect(authState.user?.id) {
-        currentDestination = if (authState.user == null) {
-            AppDestination.LOGIN
-        } else {
-            AppDestination.HOME
+        if (authState.user == null) {
+            currentDestination = AppDestination.LOGIN
+        } else if (currentDestination == AppDestination.LOGIN) {
+            currentDestination = AppDestination.RANKING
         }
     }
 
@@ -67,15 +70,23 @@ fun AppNavigation() {
         )
         return
     }
+    val userSessions = sessions.filter { it.userId == user.id }
 
-    val sessionViewModelOwner = remember(user.id) {
-        object : ViewModelStoreOwner {
-            override val viewModelStore = ViewModelStore()
+    LaunchedEffect(user.id, currentDestination) {
+        if (currentDestination == AppDestination.PROFILE) {
+            application.appContainer.activityRepository.refreshSessions(user.id)
         }
     }
-    DisposableEffect(sessionViewModelOwner) {
-        onDispose { sessionViewModelOwner.viewModelStore.clear() }
-    }
+
+    val groupsViewModel: GroupsViewModel = viewModel(
+        viewModelStoreOwner = activityViewModelStoreOwner,
+        key = "groups-${user.id}",
+        factory = viewModelFactory {
+            initializer { GroupsViewModel(application.appContainer.groupRepository, user) }
+        }
+    )
+    val groupState by groupsViewModel.uiState.collectAsState()
+    val myGroups = groupState.groups.filter { user.id in it.group.memberIds }
 
     Scaffold(
         containerColor = AppBackground,
@@ -85,7 +96,6 @@ fun AppNavigation() {
                 profilePhotoUrl = user.photoUrl,
                 showProfileAction = currentDestination != AppDestination.PROFILE,
                 section = when (currentDestination) {
-                    AppDestination.HOME -> "INÍCIO"
                     AppDestination.MONITORING -> "MONITORAR"
                     AppDestination.RANKING -> "RANKING"
                     AppDestination.GROUPS -> "GRUPOS"
@@ -96,7 +106,7 @@ fun AppNavigation() {
             )
         },
         bottomBar = {
-            if (currentDestination != AppDestination.PROFILE) {
+            if (!isLandscape && currentDestination != AppDestination.PROFILE) {
                 AppBottomBar(
                     selectedDestination = currentDestination,
                     onDestinationSelected = { navigateTo(it) }
@@ -104,62 +114,49 @@ fun AppNavigation() {
             }
         }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            AnimatedContent(
-                targetState = currentDestination,
-                transitionSpec = {
-                    (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
-                            (slideOutHorizontally { -it / 5 } + fadeOut())
-                },
-                label = "screen_transition"
-            ) { destination ->
-                when (destination) {
-                    AppDestination.HOME -> {
-                        val homeViewModel: HomeViewModel = viewModel(
-                            viewModelStoreOwner = sessionViewModelOwner,
-                            key = "home-${user.id}",
-                            factory = viewModelFactory {
-                                initializer {
-                                    HomeViewModel(application.appContainer.rankingRepository, user.id)
-                                }
-                            }
+        Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            if (isLandscape && currentDestination != AppDestination.PROFILE) {
+                AppNavigationRail(
+                    selectedDestination = currentDestination,
+                    onDestinationSelected = { navigateTo(it) }
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                AnimatedContent(
+                    targetState = currentDestination,
+                    transitionSpec = {
+                        (slideInHorizontally { it / 5 } + fadeIn()) togetherWith
+                                (slideOutHorizontally { -it / 5 } + fadeOut())
+                    },
+                    label = "screen_transition"
+                ) { destination ->
+                    when (destination) {
+                        AppDestination.MONITORING -> {
+                            val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
+                            MonitoringScreen(viewModel = monitoringViewModel)
+                        }
+
+                        AppDestination.RANKING -> RankingScreen(
+                            currentUser = user,
+                            viewModelStoreOwner = activityViewModelStoreOwner,
+                            myGroups = myGroups,
+                            onAccelerate = { navigateTo(AppDestination.MONITORING) }
                         )
-                        HomeScreen(
+
+                        AppDestination.GROUPS -> GroupsScreen(
+                            currentUser = user,
+                            viewModelStoreOwner = activityViewModelStoreOwner,
+                            rootNavigationRequest = topLevelNavigationRequest
+                        )
+                        AppDestination.PROFILE -> ProfileScreen(
                             user = user,
-                            sessions = sessions,
-                            viewModel = homeViewModel,
-                            onStartMonitoring = { navigateTo(AppDestination.MONITORING) }
+                            sessions = userSessions,
+                            onBack = { navigateTo(AppDestination.RANKING) },
+                            onSignOut = { authViewModel.signOut() },
+                            onStartTraining = { navigateTo(AppDestination.MONITORING) }
                         )
+                        AppDestination.LOGIN -> Unit
                     }
-
-                    AppDestination.MONITORING -> {
-                        val monitoringViewModel: MonitoringViewModel = viewModel(factory = MonitoringViewModel.Factory)
-                        MonitoringScreen(viewModel = monitoringViewModel)
-                    }
-
-                    AppDestination.RANKING -> RankingScreen(
-                        currentUser = user,
-                        viewModelStoreOwner = sessionViewModelOwner,
-                        onAccelerate = { navigateTo(AppDestination.MONITORING) }
-                    )
-
-                    AppDestination.GROUPS -> GroupsScreen(
-                        currentUser = user,
-                        viewModelStoreOwner = sessionViewModelOwner,
-                        rootNavigationRequest = topLevelNavigationRequest
-                    )
-                    AppDestination.PROFILE -> ProfileScreen(
-                        user = user,
-                        sessions = sessions,
-                        onBack = { navigateTo(AppDestination.HOME) },
-                        onSignOut = { authViewModel.signOut() },
-                        onStartTraining = { navigateTo(AppDestination.MONITORING) }
-                    )
-                    AppDestination.LOGIN -> Unit
                 }
             }
         }

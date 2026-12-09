@@ -63,6 +63,15 @@ class MockGroupRepository(
             group.copy(name = cleanName)
         }
 
+    override suspend fun updateGroupGoals(groupId: String, goalSteps: Int?, goalMonitoredMinutes: Int?, actor: User): Result<Unit> =
+        changeGroup(groupId) { group ->
+            require(group.ownerId == actor.id) { "Somente o administrador pode alterar as metas" }
+            require((goalSteps == null || goalSteps > 0) && (goalMonitoredMinutes == null || goalMonitoredMinutes > 0)) {
+                "As metas devem ser maiores que zero"
+            }
+            group.copy(goalSteps = goalSteps, goalMonitoredMinutes = goalMonitoredMinutes)
+        }
+
     override suspend fun deleteGroup(groupId: String, actor: User): Result<Unit> =
         changeGroup(groupId) { group ->
             require(group.ownerId == actor.id) { "Somente o administrador pode excluir o grupo" }

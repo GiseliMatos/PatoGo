@@ -1,6 +1,7 @@
 package br.edu.utfpr.patogo.data.model
 
 data class ActivitySession(
+    val userId: String = "",
     val userName: String,
     val activityLevel: ActivityLevel,
     val steps: Int,

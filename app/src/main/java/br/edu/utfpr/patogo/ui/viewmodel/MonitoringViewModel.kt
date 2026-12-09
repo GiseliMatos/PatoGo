@@ -42,7 +42,7 @@ class MonitoringViewModel(
     private val _uiState = MutableStateFlow(MonitoringUiState())
     val uiState: StateFlow<MonitoringUiState> = _uiState.asStateFlow()
 
-    /** Estado do último envio e quantidade de pacotes aguardando reenvio (card de telemetria). */
+
     val uplinkStatus: StateFlow<UplinkStatus> = syncManager.uplinkStatus
     val pendingPackets: StateFlow<Int> = syncManager.pendingPackets
 
@@ -52,7 +52,7 @@ class MonitoringViewModel(
     private var startedAtMillis = 0L
     private var accumulatedMillis = 0L
 
-    /** Pontuação da sessão enviada ao ranking: 1 ponto por passo. */
+
     private val sessionScore: Int get() = _uiState.value.stepCount
 
     fun toggleSession() {
@@ -84,11 +84,11 @@ class MonitoringViewModel(
             }
         }
 
-        // envia a pontuação acumulada ao servidor a cada 10 s enquanto a sessão está ativa
+
         syncManager.start(currentUser(), { sessionScore })
     }
 
-    /** Para sensores e cronômetro (e o ciclo de envio), sem enviar nada. */
+
     private fun stopSensors() {
         sensorJob?.cancel()
         timerJob?.cancel()
@@ -104,7 +104,7 @@ class MonitoringViewModel(
         syncManager.pause()
     }
 
-    /** Pausar: para tudo e envia o que ainda não foi enviado. */
+
     private fun stopMonitoring() {
         stopSensors()
         val user = currentUser()
@@ -112,7 +112,7 @@ class MonitoringViewModel(
         viewModelScope.launch { syncManager.flushNow(user, score) }
     }
 
-    /** "Finalizar e salvar treino": envia o restante, zera a sessão e prepara uma nova. */
+
     fun finishSession() {
         val finalIntensity = _uiState.value.currentIntensity
         if (_uiState.value.isRunning) stopSensors()
@@ -128,6 +128,7 @@ class MonitoringViewModel(
             }
             activityRepository.saveSession(
                 ActivitySession(
+                    userId = user.id,
                     userName = user.name,
                     activityLevel = activityLevel,
                     steps = finishedState.stepCount,

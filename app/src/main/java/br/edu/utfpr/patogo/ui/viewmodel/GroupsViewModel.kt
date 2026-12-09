@@ -107,6 +107,12 @@ class GroupsViewModel(
         }
     }
 
+    fun updateGroupGoals(groupId: String, steps: Int?, monitoredMinutes: Int?) {
+        submitChange("Metas do grupo atualizadas", "Não foi possível salvar as metas") {
+            repository.updateGroupGoals(groupId, steps, monitoredMinutes, currentUser)
+        }
+    }
+
     fun deleteGroup(groupId: String) {
         submitChange("Grupo excluído", "Não foi possível excluir o grupo") {
             repository.deleteGroup(groupId, currentUser)

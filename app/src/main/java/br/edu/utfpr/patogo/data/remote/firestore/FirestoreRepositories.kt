@@ -2,6 +2,8 @@ package br.edu.utfpr.patogo.data.remote.firestore
 
 import br.edu.utfpr.patogo.data.model.Group
 import br.edu.utfpr.patogo.data.model.GroupSummary
+import br.edu.utfpr.patogo.data.model.ActivityLevel
+import br.edu.utfpr.patogo.data.model.ActivitySession
 import br.edu.utfpr.patogo.data.model.RankingEntry
 import br.edu.utfpr.patogo.data.model.RankingFilter
 import br.edu.utfpr.patogo.data.model.TelemetryPayload
@@ -34,6 +36,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TELEMETRY = "telemetry"
 private const val GROUPS = "groups"
+private const val ACTIVITY_SESSIONS = "activitySessions"
 
 private suspend fun <T> Task<T>.awaitFirestore(): T = suspendCancellableCoroutine { continuation ->
     addOnCompleteListener { task ->
@@ -71,10 +74,33 @@ private fun DocumentSnapshot.toGroup(): Group? {
     val code = getString("code") ?: return null
     val ownerId = getString("ownerId") ?: return null
     val memberIds = (get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
-    return Group(id, name, code, ownerId, memberIds)
+    return Group(
+        id = id,
+        name = name,
+        code = code,
+        ownerId = ownerId,
+        memberIds = memberIds,
+        goalSteps = getLong("goalSteps")?.toInt(),
+        goalMonitoredMinutes = getLong("goalMonitoredMinutes")?.toInt()
+    )
 }
 
-/** Envia cada pacote como um documento da coleção "telemetry". */
+private fun DocumentSnapshot.toActivitySession(): ActivitySession? {
+    val userId = getString("userId") ?: return null
+    val userName = getString("userName") ?: return null
+    val timestamp = getLong("timestamp") ?: return null
+    val activityLevel = getString("activityLevel")?.let { runCatching { ActivityLevel.valueOf(it) }.getOrNull() } ?: return null
+    return ActivitySession(
+        userId = userId,
+        userName = userName,
+        activityLevel = activityLevel,
+        steps = getLong("steps")?.toInt() ?: 0,
+        timestamp = timestamp,
+        durationSeconds = getLong("durationSeconds") ?: 0L
+    )
+}
+
+
 class FirestoreTelemetryRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : TelemetryRepository {
@@ -83,8 +109,8 @@ class FirestoreTelemetryRepository(
 
     override suspend fun send(payload: TelemetryPayload): Result<Unit> {
         _status.value = UplinkStatus.Sending
-        // ID determinístico: se o Firestore já enfileirou a escrita offline e o app reenviar,
-        // o mesmo documento é sobrescrito em vez de duplicar pontos.
+
+
         val docId = "${payload.userId}_${payload.timestamp}"
         val data = mapOf(
             "userId" to payload.userId,
@@ -92,8 +118,8 @@ class FirestoreTelemetryRepository(
             "timestamp" to payload.timestamp,
             "activityScore" to payload.activityScore.toLong()
         )
-        // Sem internet, o Firestore guarda a escrita local e a tarefa nunca termina:
-        // o timeout transforma isso em falha, e o SyncManager reenvia depois.
+
+
         val ok = runCatching {
             withTimeoutOrNull(15_000) {
                 db.collection(TELEMETRY).document(docId).set(data).awaitFirestore()
@@ -111,7 +137,7 @@ class FirestoreTelemetryRepository(
     }
 }
 
-/** Ranking calculado no app, somando os pacotes da coleção "telemetry". */
+
 class FirestoreRankingRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : RankingRepository {
@@ -129,8 +155,8 @@ class FirestoreRankingRepository(
         when (filter) {
             RankingFilter.GENERAL -> packets(null).map { ScoreAggregator.ranking(it) }
             RankingFilter.TODAY -> packets(ScoreAggregator.startOfToday()).map { ScoreAggregator.ranking(it) }
-            RankingFilter.FRIENDS -> combine(packets(null), groups()) { packets, groups ->
-                val ids = ScoreAggregator.friendIds(groups, currentUserId)
+            RankingFilter.MY_GROUPS -> combine(packets(null), groups()) { packets, groups ->
+                val ids = ScoreAggregator.groupParticipantIds(groups, currentUserId)
                 ScoreAggregator.ranking(packets.filter { it.userId in ids })
             }
         }
@@ -143,10 +169,20 @@ class FirestoreGroupRepository(
     override fun observeGroups(currentUserId: String, onlyMine: Boolean): Flow<List<GroupSummary>> =
         combine(
             db.collection(GROUPS).observeSnapshots().map { s -> s.documents.mapNotNull { it.toGroup() } },
-            db.collection(TELEMETRY).observeSnapshots().map { s -> s.documents.mapNotNull { it.toPacket() } }
-        ) { groups, packets ->
+            db.collection(TELEMETRY).observeSnapshots().map { s -> s.documents.mapNotNull { it.toPacket() } },
+            db.collection(ACTIVITY_SESSIONS).observeSnapshots().map { s -> s.documents.mapNotNull { it.toActivitySession() } }
+        ) { groups, packets, sessions ->
             val visible = if (onlyMine) groups.filter { currentUserId in it.memberIds } else groups
-            ScoreAggregator.summarize(visible, ScoreAggregator.ranking(packets))
+            val todayStart = ScoreAggregator.startOfToday()
+            val scores = ScoreAggregator.ranking(packets)
+            visible.map { group ->
+                val memberSessions = sessions.filter { it.userId in group.memberIds && it.timestamp >= todayStart }
+                val base = ScoreAggregator.summarize(listOf(group), scores).single()
+                base.copy(
+                    todaySteps = memberSessions.sumOf { it.steps },
+                    todayMonitoredSeconds = memberSessions.sumOf { it.durationSeconds }
+                )
+            }.sortedByDescending { it.averageScore }
         }
 
     override suspend fun createGroup(name: String, owner: User): Result<Group> = runCatching {
@@ -216,6 +252,31 @@ class FirestoreGroupRepository(
             require(cleanName.isNotEmpty()) { "Informe o nome do grupo" }
             group.copy(name = cleanName)
         }
+
+    override suspend fun updateGroupGoals(
+        groupId: String,
+        goalSteps: Int?,
+        goalMonitoredMinutes: Int?,
+        actor: User
+    ): Result<Unit> = runCatching {
+        require(goalSteps == null || goalSteps > 0) { "A meta de passos deve ser maior que zero" }
+        require(goalMonitoredMinutes == null || goalMonitoredMinutes > 0) { "A meta de tempo deve ser maior que zero" }
+        val ref = db.collection(GROUPS).document(groupId)
+        db.runTransaction { transaction ->
+            val group = transaction.get(ref).toGroup()
+                ?: throw IllegalStateException("Grupo indisponível")
+            require(group.ownerId == actor.id) { "Somente o administrador pode alterar as metas" }
+            transaction.update(
+                ref,
+                mapOf(
+                    "goalSteps" to goalSteps,
+                    "goalMonitoredMinutes" to goalMonitoredMinutes
+                )
+            )
+            true
+        }.awaitFirestore()
+        Unit
+    }
 
     override suspend fun deleteGroup(groupId: String, actor: User): Result<Unit> =
         changeGroup(groupId) { group ->

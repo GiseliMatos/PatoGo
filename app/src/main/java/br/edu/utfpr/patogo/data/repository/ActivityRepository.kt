@@ -9,4 +9,6 @@ interface ActivityRepository {
     fun getLastSession(): ActivitySession?
 
     fun observeSessions(): StateFlow<List<ActivitySession>>
+
+    suspend fun refreshSessions(userId: String): Result<List<ActivitySession>>
 }

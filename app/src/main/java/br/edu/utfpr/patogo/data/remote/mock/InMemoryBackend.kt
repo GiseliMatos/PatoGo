@@ -49,7 +49,7 @@ private object SeedData {
         return users.mapIndexed { i, (id, nameScore) ->
             TelemetryPayload(id, nameScore.first, maxOf(today, now - i * 60_000L), nameScore.second)
         } + listOf(
-            // pontos de ontem: aparecem no ranking GERAL, mas não no filtro HOJE
+
             TelemetryPayload("seed-1", "Camila Rocha", yesterday, 2_000),
             TelemetryPayload("seed-5", "Thiago Albuquerque", yesterday, 3_000)
         )

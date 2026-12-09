@@ -7,10 +7,10 @@ import br.edu.utfpr.patogo.data.model.TelemetryPayload
 import java.time.Instant
 import java.time.ZoneId
 
-/**
- * Regras de cálculo compartilhadas pelo mock e pela implementação Firestore,
- * para o app se comportar igual nos dois.
- */
+
+
+
+
 object ScoreAggregator {
 
     fun ranking(packets: List<TelemetryPayload>): List<RankingEntry> =
@@ -32,7 +32,7 @@ object ScoreAggregator {
     ): Long = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         .atStartOfDay(zone).toInstant().toEpochMilli()
 
-    fun friendIds(groups: List<Group>, userId: String): Set<String> =
+    fun groupParticipantIds(groups: List<Group>, userId: String): Set<String> =
         groups.filter { userId in it.memberIds }.flatMap { it.memberIds }.toSet() + userId
 
     fun summarize(groups: List<Group>, ranking: List<RankingEntry>): List<GroupSummary> {

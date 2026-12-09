@@ -53,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -98,6 +100,8 @@ fun GroupsScreen(
     var actionGroupName by rememberSaveable { mutableStateOf("") }
     var actionMemberId by rememberSaveable { mutableStateOf<String?>(null) }
     var actionMemberName by rememberSaveable { mutableStateOf("") }
+    var goalStepsText by rememberSaveable { mutableStateOf("") }
+    var goalMinutesText by rememberSaveable { mutableStateOf("") }
 
     fun openGroupAction(action: String, group: GroupSummary, memberId: String? = null, memberName: String = "") {
         if (state.isSubmitting) return
@@ -107,6 +111,8 @@ fun GroupsScreen(
         actionMemberId = memberId
         actionMemberName = memberName
         groupName = group.group.name
+        goalStepsText = group.group.goalSteps?.toString().orEmpty()
+        goalMinutesText = group.group.goalMonitoredMinutes?.toString().orEmpty()
         activeDialog = action
     }
 
@@ -122,16 +128,20 @@ fun GroupsScreen(
     var page by rememberSaveable { mutableStateOf("main") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var previousPage by rememberSaveable { mutableStateOf("main") }
+    var observedRootNavigationRequest by rememberSaveable { mutableStateOf(rootNavigationRequest) }
 
     LaunchedEffect(rootNavigationRequest) {
-        page = "main"
-        selectedId = null
-        previousPage = "main"
-        activeDialog = null
-        actionGroupId = null
-        actionGroupName = ""
-        actionMemberId = null
-        actionMemberName = ""
+        if (observedRootNavigationRequest != rootNavigationRequest) {
+            observedRootNavigationRequest = rootNavigationRequest
+            page = "main"
+            selectedId = null
+            previousPage = "main"
+            activeDialog = null
+            actionGroupId = null
+            actionGroupName = ""
+            actionMemberId = null
+            actionMemberName = ""
+        }
     }
 
     fun openDetails(id: String) {
@@ -180,6 +190,7 @@ fun GroupsScreen(
                         onBack = { goBack() },
                         onNotice = { message -> scope.launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Short) } },
                         onRename = { openGroupAction("rename", selected) },
+                        onEditGoals = { openGroupAction("goals", selected) },
                         onDelete = { openGroupAction("delete", selected) },
                         onLeave = { openGroupAction("leave", selected) },
                         onRemove = { id, name -> openGroupAction("remove", selected, id, name) },
@@ -311,6 +322,23 @@ fun GroupsScreen(
             onConfirm = { actionGroupId?.let { groupsViewModel.renameGroup(it, groupName) } },
             confirmLabel = "Salvar"
         )
+        "goals" -> GroupGoalsDialog(
+            groupName = actionGroupName,
+            steps = goalStepsText,
+            onStepsChange = { goalStepsText = it },
+            minutes = goalMinutesText,
+            onMinutesChange = { goalMinutesText = it },
+            submitting = state.isSubmitting,
+            errorMessage = state.notice.takeIf { state.noticeIsError },
+            onDismiss = { closeDialog() },
+            onConfirm = {
+                val steps = goalStepsText.takeIf { it.isNotBlank() }?.toIntOrNull()
+                val minutes = goalMinutesText.takeIf { it.isNotBlank() }?.toIntOrNull()
+                if ((goalStepsText.isBlank() || steps != null) && (goalMinutesText.isBlank() || minutes != null)) {
+                    actionGroupId?.let { groupsViewModel.updateGroupGoals(it, steps, minutes) }
+                }
+            }
+        )
         "delete" -> GroupConfirmationDialog(
             title = "Excluir grupo?",
             message = "Tem certeza de que deseja excluir o grupo $actionGroupName? Essa ação não poderá ser desfeita.",
@@ -343,6 +371,50 @@ fun GroupsScreen(
             }
         )
     }
+}
+
+@Composable
+private fun GroupGoalsDialog(
+    groupName: String,
+    steps: String,
+    onStepsChange: (String) -> Unit,
+    minutes: String,
+    onMinutesChange: (String) -> Unit,
+    submitting: Boolean,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Metas de $groupName") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Defina uma ou as duas metas diárias. Deixe em branco para não usar aquela métrica.")
+                OutlinedTextField(
+                    value = steps,
+                    onValueChange = onStepsChange,
+                    label = { Text("Meta diária de passos") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = minutes,
+                    onValueChange = onMinutesChange,
+                    label = { Text("Tempo monitorado (minutos/dia)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+                if (errorMessage != null) Text(errorMessage, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !submitting) {
+                Text(if (submitting) "Salvando…" else "Salvar", color = AppPrimary)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !submitting) { Text("Cancelar") } }
+    )
 }
 
 @Composable
@@ -436,16 +508,15 @@ internal fun CompactGroupCard(team: GroupSummary, position: Int, isMember: Boole
             GroupLogo(team.group.name.take(2).uppercase(), positionColor, Modifier.size(44.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(team.group.name, color = AppOnSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (isMember) {
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text("MEMBRO", color = AppPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                Text(team.group.name, color = AppOnSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${team.memberCount} integrantes", color = AppSecondary, fontSize = 10.sp)
             }
             Spacer(modifier = Modifier.width(6.dp))
+            Box(modifier = Modifier.width(62.dp), contentAlignment = Alignment.Center) {
+                if (isMember) {
+                    Text("MEMBRO", color = AppPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             Column(horizontalAlignment = Alignment.End) {
                 Text(pointsText(team.averageScore), color = if (isMember) AppPrimary else AppOnSurface, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                 Text("MÉDIA PTS", color = AppOnSurface.copy(alpha = 0.7f), fontSize = 9.sp)

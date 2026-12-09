@@ -1,6 +1,7 @@
 package br.edu.utfpr.patogo.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,6 +42,7 @@ import br.edu.utfpr.patogo.ui.components.SectionHeader
 import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.data.model.ActivityLevel
 import br.edu.utfpr.patogo.data.model.ActivitySession
+import br.edu.utfpr.patogo.data.model.GroupSummary
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSecondary
@@ -51,10 +59,12 @@ import java.time.format.DateTimeFormatter
 fun HomeScreen(
     user: User,
     sessions: List<ActivitySession>,
+    myGroups: List<GroupSummary>,
     viewModel: HomeViewModel,
     onStartMonitoring: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    var selectedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
@@ -108,6 +118,47 @@ fun HomeScreen(
             }
             Spacer(modifier = Modifier.height(16.dp))
             PrimaryActionButton(text = "Iniciar monitoramento", onClick = onStartMonitoring)
+        }
+
+        if (myGroups.isNotEmpty()) {
+            val selectedGroup = myGroups.firstOrNull { it.group.id == selectedGroupId } ?: myGroups.first()
+            var groupMenuExpanded by remember { mutableStateOf(false) }
+            AppCard {
+                Text("Meta do grupo hoje", style = MaterialTheme.typography.titleLarge, color = AppOnSurface)
+                Spacer(Modifier.height(8.dp))
+                Box {
+                    TextButton(onClick = { groupMenuExpanded = true }) {
+                        Text(selectedGroup.group.name, color = AppPrimary, style = MaterialTheme.typography.titleMedium)
+                    }
+                    DropdownMenu(expanded = groupMenuExpanded, onDismissRequest = { groupMenuExpanded = false }) {
+                        myGroups.forEach { group ->
+                            DropdownMenuItem(
+                                text = { Text(group.group.name) },
+                                onClick = {
+                                    selectedGroupId = group.group.id
+                                    groupMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                val stepsGoal = selectedGroup.group.goalSteps
+                val minutesGoal = selectedGroup.group.goalMonitoredMinutes
+                if (stepsGoal == null && minutesGoal == null) {
+                    Text("O administrador ainda não definiu uma meta para este grupo.", color = AppOnSurface.copy(alpha = 0.72f))
+                } else {
+                    if (stepsGoal != null) {
+                        Text("Passos: ${formatHomeNumber(selectedGroup.todaySteps.toLong())} / ${formatHomeNumber(stepsGoal.toLong())}", color = AppOnSurface)
+                    }
+                    if (minutesGoal != null) {
+                        val monitoredSeconds = selectedGroup.todayMonitoredSeconds
+                        Text(
+                            "Tempo monitorado: ${monitoredSeconds / 60} min ${monitoredSeconds % 60} s / $minutesGoal min",
+                            color = AppOnSurface
+                        )
+                    }
+                }
+            }
         }
 
         Row(modifier = Modifier.fillMaxWidth()) {

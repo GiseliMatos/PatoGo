@@ -14,6 +14,8 @@ interface GroupRepository {
 
     suspend fun renameGroup(groupId: String, name: String, actor: User): Result<Unit>
 
+    suspend fun updateGroupGoals(groupId: String, goalSteps: Int?, goalMonitoredMinutes: Int?, actor: User): Result<Unit>
+
     suspend fun deleteGroup(groupId: String, actor: User): Result<Unit>
 
     suspend fun leaveGroup(groupId: String, actor: User): Result<Unit>

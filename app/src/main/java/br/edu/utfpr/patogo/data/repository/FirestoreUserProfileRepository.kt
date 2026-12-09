@@ -18,15 +18,15 @@ class FirestoreUserProfileRepository : UserProfileRepository {
     private val firestore: FirebaseFirestore?
         get() = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
 
-    override fun observeNames(userIds: List<String>): Flow<Map<String, String>> {
+    override fun observeProfiles(userIds: List<String>): Flow<Map<String, PublicUserProfile>> {
         val ids = userIds.distinct()
         if (ids.isEmpty()) return flowOf(emptyMap())
-        return combine(ids.map { id -> observeName(id) }) { names ->
-            names.filterNotNull().toMap()
+        return combine(ids.map { id -> observeProfile(id) }) { profiles ->
+            profiles.filterNotNull().toMap()
         }
     }
 
-    private fun observeName(userId: String): Flow<Pair<String, String>?> = callbackFlow {
+    private fun observeProfile(userId: String): Flow<Pair<String, PublicUserProfile>?> = callbackFlow {
         val database = firestore ?: error("Firebase não configurado.")
         val registration = database.collection("users").document(userId)
             .addSnapshotListener { snapshot, error ->
@@ -34,7 +34,8 @@ class FirestoreUserProfileRepository : UserProfileRepository {
                     close(error)
                 } else {
                     val name = snapshot?.getString("name")?.takeIf { it.isNotBlank() }
-                    trySend(name?.let { userId to it })
+                    val photoUrl = snapshot?.getString("photoUrl")?.takeIf { it.isNotBlank() }
+                    trySend(name?.let { userId to PublicUserProfile(it, photoUrl) })
                 }
             }
         awaitClose { registration.remove() }

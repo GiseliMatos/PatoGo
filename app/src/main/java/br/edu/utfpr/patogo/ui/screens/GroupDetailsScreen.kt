@@ -1,10 +1,16 @@
 package br.edu.utfpr.patogo.ui.screens
 
 import android.content.Intent
+import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,13 +25,17 @@ import br.edu.utfpr.patogo.data.model.RankingEntry
 import br.edu.utfpr.patogo.data.model.RankingFilter
 import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.data.repository.RankingRepository
+import br.edu.utfpr.patogo.data.repository.PublicUserProfile
 import br.edu.utfpr.patogo.data.repository.UserProfileRepository
 import br.edu.utfpr.patogo.ui.components.AppCard
+import br.edu.utfpr.patogo.ui.components.UserAvatar
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSurface
+import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
+import java.time.LocalDate
 
 @Composable
 internal fun GroupDetailsScreen(
@@ -37,6 +47,7 @@ internal fun GroupDetailsScreen(
     onBack: () -> Unit,
     onNotice: (String) -> Unit,
     onRename: () -> Unit,
+    onEditGoals: () -> Unit,
     onDelete: () -> Unit,
     onLeave: () -> Unit,
     onRemove: (String, String) -> Unit,
@@ -45,8 +56,25 @@ internal fun GroupDetailsScreen(
     val group = summary.group
     val isMember = currentUser.id in group.memberIds
     val isOwner = isMember && group.ownerId == currentUser.id
+    var showGoalCelebration by remember(group.id) { mutableStateOf(false) }
     var groupMenuExpanded by remember(group.id, currentUser.id, isMember, isOwner) { mutableStateOf(false) }
     val context = LocalContext.current
+
+    LaunchedEffect(group.id) {
+        val stepsReached = group.goalSteps?.let { summary.todaySteps >= it } ?: false
+        val minutesReached = group.goalMonitoredMinutes?.let {
+            summary.todayMonitoredSeconds >= it.toLong() * 60L
+        } ?: false
+        val hasGoal = group.goalSteps != null || group.goalMonitoredMinutes != null
+        if (isMember && hasGoal && (stepsReached || minutesReached)) {
+            val key = "${currentUser.id}_${group.id}_${LocalDate.now()}"
+            val preferences = context.getSharedPreferences("group_goal_celebrations", Context.MODE_PRIVATE)
+            if (!preferences.getBoolean(key, false)) {
+                preferences.edit().putBoolean(key, true).apply()
+                showGoalCelebration = true
+            }
+        }
+    }
     val clipboard = LocalClipboardManager.current
     var rankingError by remember(group.id, currentUser.id, isMember) { mutableStateOf(false) }
     val rankingFlow = remember(rankingRepository, currentUser.id, group.id, isMember) {
@@ -64,14 +92,14 @@ internal fun GroupDetailsScreen(
     var profileError by remember(group.id, currentUser.id, isMember, profileIds) { mutableStateOf(false) }
     val profilesFlow = remember(userProfileRepository, currentUser.id, group.id, isMember, profileIds) {
         if (isMember) {
-            userProfileRepository.observeNames(profileIds)
+            userProfileRepository.observeProfiles(profileIds)
                 .catch { profileError = true }
         } else {
-            flowOf(emptyMap())
+            flowOf(emptyMap<String, PublicUserProfile>())
         }
     }
     val profiles = key(profilesFlow) {
-        profilesFlow.collectAsState(initial = null as Map<String, String>?).value
+        profilesFlow.collectAsState(initial = null as Map<String, PublicUserProfile>?).value
     }
     val scores = ranking.orEmpty().associateBy { it.userId }
 
@@ -87,6 +115,10 @@ internal fun GroupDetailsScreen(
                     }
                     DropdownMenu(expanded = groupMenuExpanded, onDismissRequest = { groupMenuExpanded = false }) {
                         if (isOwner) {
+                            DropdownMenuItem(text = { Text("Definir metas do grupo") }, onClick = {
+                                groupMenuExpanded = false
+                                onEditGoals()
+                            })
                             DropdownMenuItem(text = { Text("Editar nome do grupo") }, onClick = {
                                 groupMenuExpanded = false
                                 onRename()
@@ -107,6 +139,24 @@ internal fun GroupDetailsScreen(
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 72.dp)) {
             item {
+                AnimatedVisibility(
+                    visible = showGoalCelebration,
+                    enter = fadeIn() + scaleIn(initialScale = 0.88f),
+                    exit = fadeOut()
+                ) {
+                    AppCard(color = AppSurfaceHigh) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = AppPrimary)
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text("Meta batida!", color = AppPrimary, style = MaterialTheme.typography.titleLarge)
+                                Text("Parabéns! O grupo ${group.name} alcançou a meta de hoje.", color = AppOnSurface)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
                 Text(group.name, style = MaterialTheme.typography.headlineMedium, color = AppOnSurface)
                 Text("${position}º lugar na classificação geral", color = AppPrimary)
                 if (isMember) Text(if (group.ownerId == currentUser.id) "Administrador" else "Integrante", color = AppOnSurface)
@@ -118,6 +168,30 @@ internal fun GroupDetailsScreen(
                 }
             }
             item { DetailMetric("Pontuação total", pointsText(summary.totalScore), Modifier.fillMaxWidth()) }
+            item {
+                AppCard(color = AppSurfaceHigh) {
+                    Text("Progresso das metas de hoje", color = AppOnSurface, style = MaterialTheme.typography.titleLarge)
+                    val stepsGoal = group.goalSteps
+                    val minutesGoal = group.goalMonitoredMinutes
+                    if (stepsGoal == null && minutesGoal == null) {
+                        Text("O administrador ainda não definiu metas.", color = AppOnSurface.copy(alpha = 0.72f))
+                    } else {
+                        if (stepsGoal != null) {
+                            GoalProgress("Passos", summary.todaySteps.toLong(), stepsGoal.toLong(), pointsText(summary.todaySteps), pointsText(stepsGoal))
+                        }
+                        if (minutesGoal != null) {
+                            val targetSeconds = minutesGoal.toLong() * 60L
+                            GoalProgress(
+                                title = "Tempo monitorado",
+                                current = summary.todayMonitoredSeconds,
+                                target = targetSeconds,
+                                currentText = formatMonitoredTime(summary.todayMonitoredSeconds),
+                                targetText = "$minutesGoal min"
+                            )
+                        }
+                    }
+                }
+            }
             if (isMember) {
                 item {
                     AppCard(color = AppSurface) {
@@ -151,14 +225,17 @@ internal fun GroupDetailsScreen(
                         val name = if (id == currentUser.id) {
                             "${currentUser.name} (você)"
                         } else {
-                            profiles?.get(id) ?: entry?.userName ?: if (profiles == null && !profileError) {
+                            profiles?.get(id)?.name ?: entry?.userName ?: if (profiles == null && !profileError) {
                                 "Carregando nome..."
                             } else {
                                 "Nome indisponível"
                             }
                         }
+                        val photoUrl = if (id == currentUser.id) currentUser.photoUrl else profiles?.get(id)?.photoUrl
                         AppCard(color = AppSurface) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                UserAvatar(name, photoUrl, AppPrimary, Modifier.size(44.dp))
+                                Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(name, color = AppOnSurface, fontWeight = FontWeight.Medium)
                                     Text(if (id == group.ownerId) "Administrador" else "Integrante", style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.7f))
@@ -191,6 +268,32 @@ internal fun GroupDetailsScreen(
         }
     }
 }
+
+@Composable
+private fun GoalProgress(
+    title: String,
+    current: Long,
+    target: Long,
+    currentText: String,
+    targetText: String
+) {
+    val progress = (current.toFloat() / target.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("$title: $currentText / $targetText", color = AppOnSurface, style = MaterialTheme.typography.bodyLarge)
+        LinearProgressIndicator(
+            progress = progress,
+            modifier = Modifier.fillMaxWidth(),
+            color = AppPrimary,
+            trackColor = AppSurface
+        )
+        if (current >= target) {
+            Text("Meta batida", color = AppPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+private fun formatMonitoredTime(totalSeconds: Long): String =
+    "${totalSeconds / 60} min ${totalSeconds % 60} s"
 
 @Composable
 private fun DetailMetric(label: String, value: String, modifier: Modifier) {
