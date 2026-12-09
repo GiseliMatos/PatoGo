@@ -87,10 +87,10 @@ class BackendMockTest {
         val sync = TelemetrySyncManager(repo, CoroutineScope(SupervisorJob()))
         val ana = User("a", "Ana")
 
-        sync.flushNow(ana, 30)          // pausa no meio da sessão
-        sync.flushNow(ana, 30)          // nada novo: não deve duplicar
-        sync.finish(ana, 50)            // finaliza com +20
-        sync.flushNow(ana, 10)          // nova sessão começa do 0
+        sync.flushNow(ana, 30)
+        sync.flushNow(ana, 30)
+        sync.finish(ana, 50)
+        sync.flushNow(ana, 10)
 
         assertEquals(listOf(30, 20, 10), backend.packets.value.map { it.activityScore })
     }

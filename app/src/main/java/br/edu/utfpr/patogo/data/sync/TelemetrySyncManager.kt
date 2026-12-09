@@ -15,14 +15,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
- * Envio periódico de telemetria (a cada [intervalMs] e ao finalizar a sessão).
- *
- * Contrato com o Dev 3: [start] recebe uma função que devolve a pontuação TOTAL acumulada
- * da sessão (começando em 0). O manager calcula o delta desde o último envio e transforma
- * em um [TelemetryPayload]. Se o envio falhar, o pacote fica na fila e é reenviado
- * no próximo ciclo (em memória; se quiser sobreviver ao app fechar, migrar a fila para Room).
- */
+
+
+
+
+
+
+
+
 class TelemetrySyncManager(
     private val repository: TelemetryRepository,
     private val scope: CoroutineScope,
@@ -48,10 +48,10 @@ class TelemetrySyncManager(
         }
     }
 
-    /**
-     * Chame em "Finalizar e Salvar Treino": para o ciclo, envia o que faltar e zera o acumulado,
-     * para a próxima sessão começar do 0. (Pausar e retomar NÃO zera, para não reenviar pontos.)
-     */
+
+
+
+
     suspend fun finish(user: User, finalTotalScore: Int) {
         loop?.cancel()
         loop = null
@@ -61,7 +61,7 @@ class TelemetrySyncManager(
         }
     }
 
-    /** Pausar sessão: só para o ciclo, sem enviar. */
+
     fun pause() {
         loop?.cancel()
         loop = null
@@ -77,7 +77,7 @@ class TelemetrySyncManager(
             queue.addLast(TelemetryPayload(user.id, user.name, clock(), delta))
             lastSentTotal = totalScore
         } else if (delta < 0) {
-            lastSentTotal = totalScore // sessão reiniciada pelo Dev 3
+            lastSentTotal = totalScore
         }
         _pendingPackets.value = queue.size
 
@@ -86,7 +86,7 @@ class TelemetrySyncManager(
                 queue.removeFirst()
                 _pendingPackets.value = queue.size
             } else {
-                break // mantém na fila, tenta de novo no próximo ciclo
+                break
             }
         }
     }

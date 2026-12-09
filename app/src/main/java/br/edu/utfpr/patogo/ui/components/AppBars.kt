@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -26,6 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.layout.ContentScale
@@ -141,7 +143,6 @@ fun AppBottomBar(
     onDestinationSelected: (AppDestination) -> Unit
 ) {
     val items = listOf(
-        Triple(AppDestination.HOME, "Início", Icons.Default.Home),
         Triple(AppDestination.MONITORING, "Monitorar", Icons.Outlined.FavoriteBorder),
         Triple(AppDestination.RANKING, "Ranking", Icons.Default.Leaderboard),
         Triple(AppDestination.GROUPS, "Grupos", Icons.Default.Group)
@@ -158,6 +159,40 @@ fun AppBottomBar(
                 icon = { Icon(icon, contentDescription = label) },
                 label = { Text(label) },
                 colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = AppPrimary,
+                    selectedTextColor = AppPrimary,
+                    indicatorColor = AppSurfaceHigh,
+                    unselectedIconColor = AppOnSurface.copy(alpha = 0.7f),
+                    unselectedTextColor = AppOnSurface.copy(alpha = 0.7f)
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun AppNavigationRail(
+    selectedDestination: AppDestination,
+    onDestinationSelected: (AppDestination) -> Unit
+) {
+    val items = listOf(
+        Triple(AppDestination.MONITORING, "Monitorar", Icons.Outlined.FavoriteBorder),
+        Triple(AppDestination.RANKING, "Ranking", Icons.Default.Leaderboard),
+        Triple(AppDestination.GROUPS, "Grupos", Icons.Default.Group)
+    )
+
+    NavigationRail(
+        containerColor = AppSurface,
+        contentColor = AppOnSurface
+    ) {
+        items.forEach { (destination, label, icon) ->
+            NavigationRailItem(
+                selected = selectedDestination == destination,
+                onClick = { onDestinationSelected(destination) },
+                icon = { Icon(icon, contentDescription = label) },
+                label = { Text(label) },
+                alwaysShowLabel = true,
+                colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = AppPrimary,
                     selectedTextColor = AppPrimary,
                     indicatorColor = AppSurfaceHigh,

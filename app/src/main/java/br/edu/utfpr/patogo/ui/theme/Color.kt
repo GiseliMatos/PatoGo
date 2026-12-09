@@ -1,18 +1,61 @@
 package br.edu.utfpr.patogo.ui.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-val AppBackground = Color(0xFF0B1326)
-val AppSurfaceLowest = Color(0xFF060E20)
-val AppSurfaceLow = Color(0xFF131B2E)
-val AppSurface = Color(0xFF171F33)
-val AppSurfaceHigh = Color(0xFF222A3D)
-val AppSurfaceHighest = Color(0xFF2D3449)
+internal data class PatoGoPalette(
+    val background: Color,
+    val surfaceLowest: Color,
+    val surfaceLow: Color,
+    val surface: Color,
+    val surfaceHigh: Color,
+    val surfaceHighest: Color,
+    val onSurface: Color,
+    val onSurfaceVariant: Color,
+    val outline: Color,
+    val outlineVariant: Color
+)
 
-val AppOnSurface = Color(0xFFDAE2FD)
-val AppOnSurfaceVariant = Color(0xFFC4C9AC)
-val AppOutline = Color(0xFF8E9379)
-val AppOutlineVariant = Color(0xFF444933)
+internal val DarkPatoGoPalette = PatoGoPalette(
+    background = Color(0xFF0B1326),
+    surfaceLowest = Color(0xFF060E20),
+    surfaceLow = Color(0xFF131B2E),
+    surface = Color(0xFF171F33),
+    surfaceHigh = Color(0xFF222A3D),
+    surfaceHighest = Color(0xFF2D3449),
+    onSurface = Color(0xFFDAE2FD),
+    onSurfaceVariant = Color(0xFFC4C9AC),
+    outline = Color(0xFF8E9379),
+    outlineVariant = Color(0xFF444933)
+)
+
+internal val LightPatoGoPalette = PatoGoPalette(
+    background = Color(0xFFF5F7FA),
+    surfaceLowest = Color(0xFFFFFFFF),
+    surfaceLow = Color(0xFFF1F3F8),
+    surface = Color(0xFFE8EBF2),
+    surfaceHigh = Color(0xFFDCE1EB),
+    surfaceHighest = Color(0xFFD0D6E2),
+    onSurface = Color(0xFF101828),
+    onSurfaceVariant = Color(0xFF465164),
+    outline = Color(0xFF606B7A),
+    outlineVariant = Color(0xFFBCC5D2)
+)
+
+internal val LocalPatoGoPalette = staticCompositionLocalOf { DarkPatoGoPalette }
+
+val AppBackground: Color @Composable get() = LocalPatoGoPalette.current.background
+val AppSurfaceLowest: Color @Composable get() = LocalPatoGoPalette.current.surfaceLowest
+val AppSurfaceLow: Color @Composable get() = LocalPatoGoPalette.current.surfaceLow
+val AppSurface: Color @Composable get() = LocalPatoGoPalette.current.surface
+val AppSurfaceHigh: Color @Composable get() = LocalPatoGoPalette.current.surfaceHigh
+val AppSurfaceHighest: Color @Composable get() = LocalPatoGoPalette.current.surfaceHighest
+
+val AppOnSurface: Color @Composable get() = LocalPatoGoPalette.current.onSurface
+val AppOnSurfaceVariant: Color @Composable get() = LocalPatoGoPalette.current.onSurfaceVariant
+val AppOutline: Color @Composable get() = LocalPatoGoPalette.current.outline
+val AppOutlineVariant: Color @Composable get() = LocalPatoGoPalette.current.outlineVariant
 
 val AppPrimary = Color(0xFFC3F400)
 val AppPrimaryDim = Color(0xFFABD600)

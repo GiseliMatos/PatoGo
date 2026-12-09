@@ -11,7 +11,6 @@ class AppNavigator {
 
 enum class AppDestination {
     LOGIN,
-    HOME,
     MONITORING,
     RANKING,
     GROUPS,

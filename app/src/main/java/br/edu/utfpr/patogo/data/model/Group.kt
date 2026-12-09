@@ -5,14 +5,18 @@ data class Group(
     val name: String,
     val code: String,
     val ownerId: String,
-    val memberIds: List<String>
+    val memberIds: List<String>,
+    val goalSteps: Int? = null,
+    val goalMonitoredMinutes: Int? = null
 )
 
-/** Grupo + estatísticas já calculadas para a tela de Grupos (Dev 5). */
+
 data class GroupSummary(
     val group: Group,
     val memberCount: Int,
-    /** Média de pontos dos integrantes (quem ainda não pontuou conta como 0). */
+
     val averageScore: Int,
-    val totalScore: Int
+    val totalScore: Int,
+    val todaySteps: Int = 0,
+    val todayMonitoredSeconds: Long = 0
 )

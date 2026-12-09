@@ -18,4 +18,10 @@ class ActivityRepositoryImpl(
     override fun getLastSession(): ActivitySession? = localDataSource.getLastSession()
 
     override fun observeSessions(): StateFlow<List<ActivitySession>> = localDataSource.sessions
+
+    override suspend fun refreshSessions(userId: String): Result<List<ActivitySession>> =
+        activityService.getSessions(userId).map { sessions ->
+            localDataSource.replaceSessions(userId, sessions)
+            localDataSource.sessions.value
+        }
 }

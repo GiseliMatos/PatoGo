@@ -23,13 +23,15 @@ service cloud.firestore {
       function validGroup() {
         let data = request.resource.data;
         return data.keys().hasAll(['name', 'code', 'ownerId', 'memberIds'])
-          && data.keys().hasOnly(['name', 'code', 'ownerId', 'memberIds'])
+          && data.keys().hasOnly(['name', 'code', 'ownerId', 'memberIds', 'goalSteps', 'goalMonitoredMinutes'])
           && data.name is string && data.name.size() > 0
           && data.code is string && data.code.size() > 0
           && data.ownerId is string
           && data.memberIds is list
           && data.memberIds.size() == data.memberIds.toSet().size()
-          && data.ownerId in data.memberIds;
+          && data.ownerId in data.memberIds
+          && (!('goalSteps' in data) || data.goalSteps == null || (data.goalSteps is int && data.goalSteps > 0))
+          && (!('goalMonitoredMinutes' in data) || data.goalMonitoredMinutes == null || (data.goalMonitoredMinutes is int && data.goalMonitoredMinutes > 0));
       }
 
       function changedOnly(fields) {
@@ -39,6 +41,7 @@ service cloud.firestore {
       function ownerUpdate() {
         return resource.data.ownerId == request.auth.uid
           && (changedOnly(['name'])
+            || changedOnly(['goalSteps', 'goalMonitoredMinutes'])
             || (changedOnly(['memberIds'])
               && request.resource.data.memberIds.toSet().difference(resource.data.memberIds.toSet()).size() == 0));
       }
@@ -64,6 +67,18 @@ service cloud.firestore {
         && (ownerUpdate() || selfMembershipUpdate());
       allow delete: if request.auth != null
         && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /activitySessions/{sessionId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.durationSeconds is int
+        && request.resource.data.steps is int;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data == resource.data;
+      allow delete: if false;
     }
   }
 }

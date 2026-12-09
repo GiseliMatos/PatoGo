@@ -20,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +29,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +49,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.PatoGoApplication
 import br.edu.utfpr.patogo.data.model.RankingEntry
+import br.edu.utfpr.patogo.data.model.GroupSummary
 import br.edu.utfpr.patogo.data.model.RankingFilter
 import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.components.SectionHeader
+import br.edu.utfpr.patogo.ui.components.UserAvatar
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
 import br.edu.utfpr.patogo.ui.theme.AppPrimary
 import br.edu.utfpr.patogo.ui.theme.AppSecondary
@@ -58,6 +66,7 @@ import br.edu.utfpr.patogo.ui.theme.RankSilver
 import br.edu.utfpr.patogo.ui.viewmodel.RankingViewModel
 import java.text.NumberFormat
 import java.util.Locale
+import kotlinx.coroutines.flow.catch
 
 private fun formattedPoints(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("pt-BR")).format(value)
 
@@ -65,6 +74,7 @@ private fun formattedPoints(value: Int): String = NumberFormat.getIntegerInstanc
 fun RankingScreen(
     currentUser: User,
     viewModelStoreOwner: ViewModelStoreOwner,
+    myGroups: List<GroupSummary>,
     onAccelerate: () -> Unit
 ) {
     val app = LocalContext.current.applicationContext as PatoGoApplication
@@ -76,7 +86,21 @@ fun RankingScreen(
         }
     )
     val state by rankingViewModel.uiState.collectAsState()
-    val ranking = state.entries
+    var selectedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    var groupMenuExpanded by remember { mutableStateOf(false) }
+    val selectedGroup = myGroups.firstOrNull { it.group.id == selectedGroupId } ?: myGroups.firstOrNull()
+    val ranking = when (state.filter) {
+        RankingFilter.MY_GROUPS -> selectedGroup?.let { group ->
+            state.entries.filter { it.userId in group.group.memberIds }.sortedByDescending { it.totalScore }
+        }.orEmpty()
+        else -> state.entries
+    }
+    val profileIds = ranking.take(10).map { it.userId }.distinct()
+    val profilesFlow = remember(app.appContainer.userProfileRepository, profileIds) {
+        app.appContainer.userProfileRepository.observeProfiles(profileIds)
+            .catch { emit(emptyMap()) }
+    }
+    val profiles by profilesFlow.collectAsState(initial = emptyMap())
 
     Column(
         modifier = Modifier
@@ -97,7 +121,7 @@ fun RankingScreen(
         ) {
             listOf(
                 RankingFilter.GENERAL to "Geral",
-                RankingFilter.FRIENDS to "Amigos",
+                RankingFilter.MY_GROUPS to "Meus grupos",
                 RankingFilter.TODAY to "Hoje"
             ).forEach { (filter, label) ->
                 val selected = state.filter == filter
@@ -117,8 +141,33 @@ fun RankingScreen(
             }
         }
 
-        if (state.filter == RankingFilter.FRIENDS) {
-            Text("Participantes que possuem grupos em comum com você.", color = AppSecondary, fontSize = 12.sp)
+        if (state.filter == RankingFilter.MY_GROUPS) {
+            if (selectedGroup == null) {
+                Text("Você ainda não participa de nenhum grupo.", color = AppSecondary, fontSize = 12.sp)
+            } else {
+                Box {
+                    Surface(onClick = { groupMenuExpanded = true }, color = AppSurfaceHigh, shape = CircleShape) {
+                        Text(
+                            "Grupo: ${selectedGroup.group.name}  ▾",
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            color = AppOnSurface,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                    }
+                    DropdownMenu(expanded = groupMenuExpanded, onDismissRequest = { groupMenuExpanded = false }) {
+                        myGroups.forEach { group ->
+                            DropdownMenuItem(
+                                text = { Text(group.group.name) },
+                                onClick = {
+                                    selectedGroupId = group.group.id
+                                    groupMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (state.isLoading) {
@@ -132,8 +181,9 @@ fun RankingScreen(
         } else {
             CurrentUserCard(
                 currentUserName = currentUser.name,
-                position = state.currentUserPosition(currentUser.id),
-                entry = state.currentUserEntry(currentUser.id)
+                currentUserPhotoUrl = currentUser.photoUrl,
+                position = ranking.indexOfFirst { it.userId == currentUser.id }.takeIf { it >= 0 }?.plus(1),
+                entry = ranking.firstOrNull { it.userId == currentUser.id }
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,13 +204,13 @@ fun RankingScreen(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     if (ranking.size > 1) {
-                        PodiumCard(person = ranking[1], position = 2, medalColor = RankSilver, modifier = Modifier.weight(1f))
+                        PodiumCard(person = ranking[1], photoUrl = profiles[ranking[1].userId]?.photoUrl, position = 2, medalColor = RankSilver, modifier = Modifier.weight(1f))
                     } else {
                         Spacer(modifier = Modifier.weight(1f))
                     }
-                    PodiumCard(person = ranking[0], position = 1, medalColor = AppPrimary, modifier = Modifier.weight(1.12f), champion = true)
+                    PodiumCard(person = ranking[0], photoUrl = profiles[ranking[0].userId]?.photoUrl, position = 1, medalColor = AppPrimary, modifier = Modifier.weight(1.12f), champion = true)
                     if (ranking.size > 2) {
-                        PodiumCard(person = ranking[2], position = 3, medalColor = RankBronze, modifier = Modifier.weight(1f))
+                        PodiumCard(person = ranking[2], photoUrl = profiles[ranking[2].userId]?.photoUrl, position = 3, medalColor = RankBronze, modifier = Modifier.weight(1f))
                     } else {
                         Spacer(modifier = Modifier.weight(1f))
                     }
@@ -169,7 +219,7 @@ fun RankingScreen(
                 if (ranking.size > 3) {
                     SectionHeader(title = "Pelotão Principal (4º ao 10º)")
                     ranking.drop(3).take(7).forEachIndexed { index, participant ->
-                        RankingParticipantCard(person = participant, position = index + 4)
+                        RankingParticipantCard(person = participant, photoUrl = profiles[participant.userId]?.photoUrl, position = index + 4)
                     }
                 }
                 if (ranking.size > 10) {
@@ -194,12 +244,12 @@ fun RankingScreen(
 }
 
 @Composable
-private fun CurrentUserCard(currentUserName: String, position: Int?, entry: RankingEntry?) {
+private fun CurrentUserCard(currentUserName: String, currentUserPhotoUrl: String?, position: Int?, entry: RankingEntry?) {
     AppCard(color = AppSurfaceHigh) {
         Text("SUA POSIÇÃO", color = AppPrimary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RankingAvatar(entry?.userName ?: currentUserName, AppSecondary, Modifier.size(48.dp))
+            RankingAvatar(entry?.userName ?: currentUserName, currentUserPhotoUrl, AppSecondary, Modifier.size(48.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(entry?.userName ?: currentUserName, color = AppOnSurface, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -214,7 +264,7 @@ private fun CurrentUserCard(currentUserName: String, position: Int?, entry: Rank
 }
 
 @Composable
-private fun PodiumCard(person: RankingEntry, position: Int, medalColor: Color, modifier: Modifier = Modifier, champion: Boolean = false) {
+private fun PodiumCard(person: RankingEntry, photoUrl: String?, position: Int, medalColor: Color, modifier: Modifier = Modifier, champion: Boolean = false) {
     Surface(
         modifier = modifier.height(if (champion) 216.dp else 195.dp),
         shape = RoundedCornerShape(20.dp),
@@ -231,7 +281,7 @@ private fun PodiumCard(person: RankingEntry, position: Int, medalColor: Color, m
                 Text("${position}º", fontWeight = FontWeight.Bold, color = medalColor, fontSize = 15.sp)
             }
             Box(contentAlignment = Alignment.BottomEnd) {
-                RankingAvatar(person.userName, medalColor, Modifier.size(if (champion) 62.dp else 52.dp))
+                RankingAvatar(person.userName, photoUrl, medalColor, Modifier.size(if (champion) 62.dp else 52.dp))
                 Box(modifier = Modifier.clip(CircleShape).background(medalColor).padding(horizontal = 5.dp, vertical = 2.dp)) {
                     Text("${position}º", color = Color(0xFF172000), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
@@ -253,11 +303,11 @@ private fun PodiumCard(person: RankingEntry, position: Int, medalColor: Color, m
 }
 
 @Composable
-private fun RankingParticipantCard(person: RankingEntry, position: Int) {
+private fun RankingParticipantCard(person: RankingEntry, photoUrl: String?, position: Int) {
     AppCard(color = AppSurface) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("$position", color = AppOnSurface, fontWeight = FontWeight.Bold, modifier = Modifier.width(22.dp))
-            RankingAvatar(person.userName, AppSecondary, Modifier.size(42.dp))
+            RankingAvatar(person.userName, photoUrl, AppSecondary, Modifier.size(42.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(person.userName, color = AppOnSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
@@ -273,9 +323,6 @@ private fun RankingParticipantCard(person: RankingEntry, position: Int) {
 }
 
 @Composable
-private fun RankingAvatar(name: String, accent: Color, modifier: Modifier = Modifier) {
-    val initials = name.split(' ').filter { it.isNotBlank() }.take(2).map { it.first().uppercaseChar() }.joinToString("")
-    Box(modifier = modifier.clip(CircleShape).background(accent.copy(alpha = 0.17f)), contentAlignment = Alignment.Center) {
-        Text(initials, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-    }
+private fun RankingAvatar(name: String, photoUrl: String?, accent: Color, modifier: Modifier = Modifier) {
+    UserAvatar(name, photoUrl, accent, modifier)
 }

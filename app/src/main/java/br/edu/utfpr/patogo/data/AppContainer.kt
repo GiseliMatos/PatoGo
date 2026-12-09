@@ -38,7 +38,7 @@ class AppContainer {
     val authRepository: AuthRepository = FirebaseAuthRepository()
     val userProfileRepository: UserProfileRepository = FirestoreUserProfileRepository()
 
-    // true = servidor real (Firestore). false = dados de exemplo em memória (demo sem internet).
+
     private val useFirestore = true
 
     private val backend by lazy { InMemoryBackend() }
