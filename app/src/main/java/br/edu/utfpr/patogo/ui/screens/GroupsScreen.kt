@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModelStoreOwner
@@ -60,18 +62,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.edu.utfpr.patogo.PatoGoApplication
+import br.edu.utfpr.patogo.data.model.Group
 import br.edu.utfpr.patogo.data.model.GroupSummary
 import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.components.PrimaryActionButton
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
-import br.edu.utfpr.patogo.ui.theme.AppPrimary
-import br.edu.utfpr.patogo.ui.theme.AppSecondary
+import br.edu.utfpr.patogo.ui.theme.AppAccent
+import br.edu.utfpr.patogo.ui.theme.AppSecondaryUi
 import br.edu.utfpr.patogo.ui.theme.AppSurface
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
 import br.edu.utfpr.patogo.ui.theme.RankBronze
 import br.edu.utfpr.patogo.ui.theme.RankGold
 import br.edu.utfpr.patogo.ui.theme.RankSilver
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 import br.edu.utfpr.patogo.ui.viewmodel.GroupsViewModel
 import java.text.NumberFormat
 import java.util.Locale
@@ -236,7 +240,7 @@ fun GroupsScreen(
 
                 if (state.isLoading) {
                     Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = AppPrimary)
+                        CircularProgressIndicator(color = AppAccent)
                     }
                 } else if (state.errorMessage != null) {
                     AppCard(color = AppSurface) {
@@ -246,7 +250,7 @@ fun GroupsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Meus grupos", color = AppOnSurface, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (myGroups.isNotEmpty()) TextButton(onClick = { page = "mine" }) {
-                            Text("Ver todos (${myGroups.size})", color = AppPrimary)
+                            Text("Ver todos (${myGroups.size})", color = AppAccent)
                         }
                     }
                     if (myGroups.isEmpty()) {
@@ -260,10 +264,10 @@ fun GroupsScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = AppPrimary)
+                        Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = AppAccent)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Top 5 equipes", color = AppOnSurface, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { page = "ranking" }) { Text("Ver ranking", color = AppPrimary) }
+                        TextButton(onClick = { page = "ranking" }) { Text("Ver ranking", color = AppAccent) }
                     }
 
                     if (state.groups.isEmpty()) {
@@ -410,7 +414,7 @@ private fun GroupGoalsDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = !submitting) {
-                Text(if (submitting) "Salvando…" else "Salvar", color = AppPrimary)
+                Text(if (submitting) "Salvando…" else "Salvar", color = AppAccent)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !submitting) { Text("Cancelar") } }
@@ -509,16 +513,16 @@ internal fun CompactGroupCard(team: GroupSummary, position: Int, isMember: Boole
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(team.group.name, color = AppOnSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${team.memberCount} integrantes", color = AppSecondary, fontSize = 10.sp)
+                Text("${team.memberCount} integrantes", color = AppSecondaryUi, fontSize = 10.sp)
             }
             Spacer(modifier = Modifier.width(6.dp))
             Box(modifier = Modifier.width(62.dp), contentAlignment = Alignment.Center) {
                 if (isMember) {
-                    Text("MEMBRO", color = AppPrimary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("MEMBRO", color = AppAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(pointsText(team.averageScore), color = if (isMember) AppPrimary else AppOnSurface, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text(pointsText(team.averageScore), color = if (isMember) AppAccent else AppOnSurface, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                 Text("MÉDIA PTS", color = AppOnSurface.copy(alpha = 0.7f), fontSize = 9.sp)
             }
             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = AppOnSurface.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
@@ -530,5 +534,81 @@ internal fun CompactGroupCard(team: GroupSummary, position: Int, isMember: Boole
 private fun GroupLogo(initials: String, accent: Color, modifier: Modifier = Modifier) {
     Box(modifier = modifier.clip(CircleShape).background(accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
         Text(initials, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Preview(name = "Card de grupo", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CompactGroupCardPreview() {
+    PatoGoTheme {
+        CompactGroupCard(
+            team = GroupSummary(
+                group = Group(
+                    id = "preview-group",
+                    name = "PatoGo Runners",
+                    code = "RUN123",
+                    ownerId = "preview-user",
+                    memberIds = listOf("preview-user", "user-2")
+                ),
+                memberCount = 28,
+                averageScore = 8920,
+                totalScore = 249760
+            ),
+            position = 1,
+            isMember = true,
+            onClick = {}
+        )
+    }
+}
+
+@Preview(name = "Definição de metas", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun GroupGoalsDialogPreview() {
+    PatoGoTheme {
+        GroupGoalsDialog(
+            groupName = "PatoGo Runners",
+            steps = "8000",
+            onStepsChange = {},
+            minutes = "30",
+            onMinutesChange = {},
+            submitting = false,
+            errorMessage = null,
+            onDismiss = {},
+            onConfirm = {}
+        )
+    }
+}
+
+@Preview(name = "Entrada de grupo", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun GroupInputDialogPreview() {
+    PatoGoTheme {
+        GroupInputDialog(
+            title = "Entrar em um grupo",
+            fieldLabel = "Código do grupo",
+            value = "RUN123",
+            onValueChange = {},
+            submitting = false,
+            errorMessage = null,
+            onDismiss = {},
+            onConfirm = {},
+            confirmLabel = "Entrar"
+        )
+    }
+}
+
+@Preview(name = "Confirmação de ação", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun GroupConfirmationDialogPreview() {
+    PatoGoTheme {
+        GroupConfirmationDialog(
+            title = "Sair do grupo?",
+            message = "Tem certeza de que deseja sair deste grupo?",
+            confirmLabel = "Sair",
+            submitting = false,
+            errorMessage = null,
+            onDismiss = {},
+            onConfirm = {}
+        )
     }
 }

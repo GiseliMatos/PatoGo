@@ -1,8 +1,10 @@
 package br.edu.utfpr.patogo.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,7 +15,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import coil.compose.AsyncImage
+import br.edu.utfpr.patogo.ui.theme.AppAccent
+import br.edu.utfpr.patogo.ui.theme.AppBackground
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 
 @Composable
 fun UserAvatar(
@@ -41,6 +48,21 @@ fun UserAvatar(
                 contentDescription = "Foto de perfil de $name",
                 modifier = Modifier.fillMaxSize().clip(CircleShape),
                 contentScale = ContentScale.Crop
+            )
+        }
+    }
+}
+
+@Preview(name = "Avatar sem foto", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun UserAvatarPreview() {
+    PatoGoTheme {
+        Box(modifier = Modifier.background(AppBackground).fillMaxSize(), contentAlignment = Alignment.Center) {
+            UserAvatar(
+                name = "Mariana Silva",
+                photoUrl = null,
+                accent = AppAccent,
+                modifier = Modifier.size(72.dp)
             )
         }
     }

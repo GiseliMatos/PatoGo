@@ -70,9 +70,11 @@ class AuthViewModel(
     }
 
     fun signOut() {
+        // Leave the authenticated UI immediately; clearing the Google credential
+        // state can take an additional round trip and should not delay navigation.
+        _uiState.value = AuthUiState()
         viewModelScope.launch {
             authRepository.signOut()
-            _uiState.value = AuthUiState()
         }
     }
 

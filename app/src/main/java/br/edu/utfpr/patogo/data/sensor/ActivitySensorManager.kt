@@ -32,7 +32,9 @@ class ActivitySensorManager(private val context: Context) {
         val useHardware = canUseStepDetector()
         var latest = SensorReading(0f, 0f, 0f, 0, 0f)
 
-        var filtered = 0f
+        var stepFiltered = 0f
+        var intensityFiltered = 0f
+        var previousNet = 0f
         var armed = true
         var lastStepNanos = 0L
 
@@ -46,24 +48,28 @@ class ActivitySensorManager(private val context: Context) {
                 when (event.sensor.type) {
                     Sensor.TYPE_ACCELEROMETER -> {
                         val net = kotlin.math.sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH
+                        val movementMagnitude = (kotlin.math.abs(net - previousNet) - 0.16f).coerceAtLeast(0f)
+                        previousNet = net
+                        intensityFiltered += 0.16f * (movementMagnitude - intensityFiltered)
+                        if (intensityFiltered < 0.18f) intensityFiltered = 0f
                         var step = 0
 
                         if (!useHardware) {
-                            filtered += 0.4f * (net - filtered)
-                            if (armed && filtered > 1.8f &&
+                            stepFiltered += 0.4f * (net - stepFiltered)
+                            if (armed && stepFiltered > 1.8f &&
                                 event.timestamp - lastStepNanos > 300_000_000L
                             ) {
                                 step = 1
                                 armed = false
                                 lastStepNanos = event.timestamp
-                            } else if (filtered < 0.5f) {
+                            } else if (stepFiltered < 0.5f) {
                                 armed = true
                             }
                         }
 
                         latest = latest.copy(
                             ax = x, ay = y, az = z,
-                            intensityScore = (kotlin.math.abs(net) * 10).coerceIn(0f, 100f)
+                            intensityScore = (intensityFiltered * 24f).coerceIn(0f, 100f)
                         )
                         trySend(latest.copy(stepsIncrement = step))
                     }

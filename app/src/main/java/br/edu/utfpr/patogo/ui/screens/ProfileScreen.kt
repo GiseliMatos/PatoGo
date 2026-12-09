@@ -1,5 +1,6 @@
 package br.edu.utfpr.patogo.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,20 +33,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import br.edu.utfpr.patogo.data.model.User
 import br.edu.utfpr.patogo.data.model.ActivityLevel
 import br.edu.utfpr.patogo.data.model.ActivitySession
 import br.edu.utfpr.patogo.ui.components.AppCard
 import br.edu.utfpr.patogo.ui.theme.AppBackground
 import br.edu.utfpr.patogo.ui.theme.AppOnSurface
-import br.edu.utfpr.patogo.ui.theme.AppPrimary
-import br.edu.utfpr.patogo.ui.theme.AppSecondary
+import br.edu.utfpr.patogo.ui.theme.AppAccent
+import br.edu.utfpr.patogo.ui.theme.AppSecondaryUi
 import br.edu.utfpr.patogo.ui.theme.AppSurface
 import br.edu.utfpr.patogo.ui.theme.AppSurfaceHigh
+import br.edu.utfpr.patogo.ui.theme.PatoGoTheme
 import coil.compose.AsyncImage
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.LocalDateTime
 
 @Composable
 fun ProfileScreen(
@@ -87,14 +91,14 @@ fun ProfileScreen(
                         Icon(
                             Icons.Default.Person,
                             contentDescription = null,
-                            tint = AppPrimary,
+                            tint = AppAccent,
                             modifier = Modifier.padding(17.dp)
                         )
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
                     Text(user.name, style = MaterialTheme.typography.titleLarge, color = AppOnSurface, fontWeight = FontWeight.SemiBold)
-                    Text("Perfil pessoal", style = MaterialTheme.typography.bodyMedium, color = AppSecondary)
+                    Text("Perfil pessoal", style = MaterialTheme.typography.bodyMedium, color = AppSecondaryUi)
                 }
             }
         }
@@ -138,7 +142,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(Icons.Default.DirectionsRun, contentDescription = null, tint = AppSecondary, modifier = Modifier.size(32.dp))
+                        Icon(Icons.Default.DirectionsRun, contentDescription = null, tint = AppSecondaryUi, modifier = Modifier.size(32.dp))
                         Spacer(Modifier.height(10.dp))
                         Text("Nenhum treino registrado ainda", style = MaterialTheme.typography.titleMedium, color = AppOnSurface)
                         Spacer(Modifier.height(4.dp))
@@ -146,7 +150,7 @@ fun ProfileScreen(
                         Spacer(Modifier.height(14.dp))
                         Button(
                             onClick = onStartTraining,
-                            colors = ButtonDefaults.buttonColors(containerColor = AppPrimary, contentColor = AppBackground)
+                            colors = ButtonDefaults.buttonColors(containerColor = AppAccent, contentColor = br.edu.utfpr.patogo.ui.theme.AppAccentOn)
                         ) {
                             Text("Começar treino")
                         }
@@ -160,7 +164,7 @@ fun ProfileScreen(
         }
 
         TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Sair da conta", color = AppSecondary, style = MaterialTheme.typography.titleMedium)
+            Text("Sair da conta", color = AppSecondaryUi, style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -181,12 +185,12 @@ private fun ProfileSessionCard(session: ActivitySession) {
 
     AppCard(modifier = Modifier.fillMaxWidth(), color = AppSurface) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.DirectionsRun, contentDescription = null, tint = AppSecondary, modifier = Modifier.size(28.dp))
+            Icon(Icons.Default.DirectionsRun, contentDescription = null, tint = AppSecondaryUi, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("Treino concluído", style = MaterialTheme.typography.titleMedium, color = AppOnSurface)
                 Text(date, style = MaterialTheme.typography.bodySmall, color = AppOnSurface.copy(alpha = 0.7f))
                 Spacer(Modifier.height(5.dp))
-                Text("${durationMinutes}m ${durationSeconds}s • ${session.steps} passos • $level", style = MaterialTheme.typography.bodyMedium, color = AppSecondary)
+                Text("${durationMinutes}m ${durationSeconds}s • ${session.steps} passos • $level", style = MaterialTheme.typography.bodyMedium, color = AppSecondaryUi)
             }
         }
     }
@@ -204,9 +208,9 @@ private fun ProfileInfoRow(
     value: String
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = AppPrimary, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = AppAccent, modifier = Modifier.size(22.dp))
         Column(Modifier.padding(start = 14.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = AppSecondary)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = AppSecondaryUi)
             Text(value, style = MaterialTheme.typography.bodyLarge, color = AppOnSurface)
         }
     }
@@ -218,7 +222,25 @@ private fun SummaryTile(label: String, value: String, modifier: Modifier = Modif
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = AppPrimary)
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = AppAccent)
         Text(label, style = MaterialTheme.typography.labelSmall, color = AppOnSurface.copy(alpha = 0.75f))
+    }
+}
+
+@Preview(name = "Perfil com treinos", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ProfileScreenPreview() {
+    val now = LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    PatoGoTheme {
+        ProfileScreen(
+            user = User(id = "preview-user", name = "Mariana Silva", email = "mariana@example.com"),
+            sessions = listOf(
+                ActivitySession(userName = "Mariana Silva", activityLevel = ActivityLevel.MODERATE, steps = 1240, timestamp = now, durationSeconds = 1540),
+                ActivitySession(userName = "Mariana Silva", activityLevel = ActivityLevel.HIGH, steps = 2180, timestamp = now - 86_400_000L, durationSeconds = 2100)
+            ),
+            onBack = {},
+            onSignOut = {},
+            onStartTraining = {}
+        )
     }
 }
